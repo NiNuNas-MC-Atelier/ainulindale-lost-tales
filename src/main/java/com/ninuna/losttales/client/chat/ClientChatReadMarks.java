@@ -1,0 +1,172 @@
+package com.ninuna.losttales.client.chat;
+
+import com.ninuna.losttales.chat.ChatMessageIds;
+import com.ninuna.losttales.client.character.LostTalesClientAccount;
+import com.ninuna.losttales.config.LostTalesConfigFiles;
+import com.ninuna.losttales.util.LostTalesTextFiles;
+import java.io.File;
+import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+public final class ClientChatReadMarks {
+    static final String FOLDER = LostTalesConfigFiles.CHAT_READ_MARKS;
+    static final int MAX_MARKS = 1024;
+    private static final char SEPARATOR = '\t';
+    private static final String ARRIVAL = "@arrival";
+
+    private static File storeFile;
+    private static final LinkedHashMap<String, Long> MARKS =
+            new LinkedHashMap<String, Long>(64, 0.75F, true);
+    private static boolean dirty;
+
+    private ClientChatReadMarks() {}
+
+    public static synchronized void initialize(File configDirectory) {
+        initialize(configDirectory, configDirectory == null ? null
+                : LostTalesClientAccount.signedInId());
+    }
+
+    static synchronized void initialize(File configDirectory, UUID accountId) {
+        storeFile = fileFor(configDirectory, accountId);
+        MARKS.clear();
+        dirty = false;
+        List<String> lines = readLines(storeFile);
+        if (lines != null) {
+            load(lines);
+        }
+    }
+
+    static File fileFor(File configDirectory, UUID accountId) {
+        if (configDirectory == null || accountId == null) {
+            return null;
+        }
+        return new File(new File(configDirectory, FOLDER),
+                accountId.toString() + ".txt");
+    }
+
+    static synchronized long lastRead(String serverKey, ConversationPage view) {
+        String key = key(serverKey, view);
+        if (key == null) {
+            return ChatMessageIds.NONE;
+        }
+        Long mark = MARKS.get(key);
+        return mark == null ? ChatMessageIds.NONE : mark.longValue();
+    }
+
+    static synchronized void markRead(String serverKey, ConversationPage view,
+                                      long messageId) {
+        String key = key(serverKey, view);
+        if (key == null || !ChatMessageIds.isServerId(messageId)) {
+            return;
+        }
+        Long current = MARKS.get(key);
+        if (current != null && current.longValue() >= messageId) {
+            return;
+        }
+        MARKS.put(key, Long.valueOf(messageId));
+        dirty = true;
+        while (MARKS.size() > MAX_MARKS) {
+            Iterator<String> oldest = MARKS.keySet().iterator();
+            oldest.next();
+            oldest.remove();
+        }
+    }
+
+    static synchronized long arrival(String serverKey) {
+        String key = arrivalKey(serverKey);
+        Long mark = key == null ? null : MARKS.get(key);
+        return mark == null ? ChatMessageIds.NONE : mark.longValue();
+    }
+
+    static synchronized void markArrival(String serverKey, long messageId) {
+        String key = arrivalKey(serverKey);
+        if (key == null || !ChatMessageIds.isServerId(messageId)
+                || MARKS.containsKey(key)) {
+            return;
+        }
+        MARKS.put(key, Long.valueOf(messageId));
+        dirty = true;
+        while (MARKS.size() > MAX_MARKS) {
+            Iterator<String> oldest = MARKS.keySet().iterator();
+            oldest.next();
+            oldest.remove();
+        }
+    }
+
+    private static String arrivalKey(String serverKey) {
+        return serverKey == null || serverKey.length() == 0
+                || serverKey.indexOf(SEPARATOR) >= 0 ? null
+                : serverKey + SEPARATOR + ARRIVAL;
+    }
+
+    public static synchronized void save() {
+        if (!dirty) {
+            return;
+        }
+        File file = storeFile;
+        if (file == null) {
+            return;
+        }
+        if (LostTalesTextFiles.writeLines(file, describe())) {
+            dirty = false;
+        }
+    }
+
+    static synchronized List<String> describe() {
+        List<String> lines = new ArrayList<String>(MARKS.size() + 1);
+        lines.add("# Lost Tales chat read marks: server, view, newest message read"
+                + " (" + ARRIVAL + ": where this account first arrived).");
+        for (Map.Entry<String, Long> mark : MARKS.entrySet()) {
+            lines.add(mark.getKey() + SEPARATOR + mark.getValue());
+        }
+        return lines;
+    }
+
+    static synchronized void load(List<String> lines) {
+        for (String raw : lines) {
+            String line = raw == null ? "" : raw.trim();
+            if (line.length() == 0 || line.startsWith("#")) {
+                continue;
+            }
+            String[] parts = line.split(String.valueOf(SEPARATOR));
+            if (parts.length != 3 || parts[0].length() == 0
+                    || parts[1].length() == 0) {
+                continue;
+            }
+            try {
+                long messageId = Long.parseLong(parts[2]);
+                if (ChatMessageIds.isServerId(messageId)) {
+                    MARKS.put(parts[0] + SEPARATOR + parts[1],
+                            Long.valueOf(messageId));
+                }
+            } catch (NumberFormatException ignored) {
+                // An unreadable mark is skipped.
+            }
+            while (MARKS.size() > MAX_MARKS) {
+                Iterator<String> oldest = MARKS.keySet().iterator();
+                oldest.next();
+                oldest.remove();
+            }
+        }
+    }
+
+    private static String key(String serverKey, ConversationPage view) {
+        if (serverKey == null || serverKey.length() == 0 || view == null) {
+            return null;
+        }
+        String viewId = ConversationPage.viewedConversation(view).id();
+        if (viewId.indexOf(SEPARATOR) >= 0
+                || serverKey.indexOf(SEPARATOR) >= 0) {
+            return null;
+        }
+        return serverKey + SEPARATOR + viewId;
+    }
+
+    private static List<String> readLines(File file) {
+        return LostTalesTextFiles.readLines(file, MAX_MARKS + 1);
+    }
+}

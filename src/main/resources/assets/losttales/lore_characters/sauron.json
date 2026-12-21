@@ -1,0 +1,8 @@
+{
+  "id": "losttales:sauron",
+  "name": "Sauron",
+  "race": "losttales:uruk",
+  "body_type": "losttales:neutral",
+  "skin": "losttales:black_uruk_2",
+  "faction": "lotr:mordor"
+}

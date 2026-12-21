@@ -1,0 +1,8 @@
+{
+  "id": "losttales:arthur_mayor_of_bree",
+  "name": "Arthur, Mayor of Bree",
+  "race": "losttales:human",
+  "body_type": "losttales:masculine",
+  "skin": "losttales:human_bree_masculine_2",
+  "faction": "lotr:bree"
+}

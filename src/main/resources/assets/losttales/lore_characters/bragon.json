@@ -1,0 +1,8 @@
+{
+  "id": "losttales:bragon",
+  "name": "Bragon",
+  "race": "losttales:human",
+  "body_type": "losttales:masculine",
+  "skin": "losttales:human_gondor_masculine_2",
+  "faction": "lotr:gondor"
+}

@@ -1,0 +1,8 @@
+{
+  "id": "losttales:thror",
+  "name": "Thrór",
+  "race": "losttales:dwarf",
+  "body_type": "losttales:masculine",
+  "skin": "losttales:dwarf_erebor_masculine_2",
+  "faction": "lotr:durins_folk"
+}

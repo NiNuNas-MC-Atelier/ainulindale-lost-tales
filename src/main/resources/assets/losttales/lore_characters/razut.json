@@ -1,0 +1,8 @@
+{
+  "id": "losttales:razut",
+  "name": "Razut",
+  "race": "losttales:orc",
+  "body_type": "losttales:neutral",
+  "skin": "losttales:orc_7",
+  "faction": "lotr:mordor"
+}

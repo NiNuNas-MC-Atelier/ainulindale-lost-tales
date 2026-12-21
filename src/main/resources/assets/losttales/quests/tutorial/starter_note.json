@@ -1,0 +1,26 @@
+{
+  "id": "losttales:tutorial/starter_note",
+  "repeatable": true,
+  "restartable": true,
+  "startMode": "item",
+  "rewards": {
+    "experience": "12",
+    "items": "minecraft:paper*1"
+  },
+  "stages": [
+    {
+      "id": "10",
+      "objectives": [
+        {
+          "id": "craft_torches",
+          "type": "craft",
+          "optional": false,
+          "params": {
+            "item": "minecraft:torch",
+            "count": "4"
+          }
+        }
+      ]
+    }
+  ]
+}

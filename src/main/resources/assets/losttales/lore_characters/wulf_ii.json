@@ -1,0 +1,8 @@
+{
+  "id": "losttales:wulf_ii",
+  "name": "Wulf II",
+  "race": "losttales:human",
+  "body_type": "losttales:masculine",
+  "skin": "losttales:human_dunlending_masculine_1",
+  "faction": "lotr:dunland"
+}

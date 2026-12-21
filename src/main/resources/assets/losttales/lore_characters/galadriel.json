@@ -1,0 +1,8 @@
+{
+  "id": "losttales:galadriel",
+  "name": "Galadriel",
+  "race": "losttales:elf",
+  "body_type": "losttales:feminine",
+  "skin": "losttales:elf_high_feminine_0",
+  "faction": "lotr:lothlorien"
+}

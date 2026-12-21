@@ -1,0 +1,8 @@
+{
+  "id": "losttales:hirlong",
+  "name": "Hirlong, Lord of Lossanarch",
+  "race": "losttales:human",
+  "body_type": "losttales:masculine",
+  "skin": "losttales:human_gondor_masculine_6",
+  "faction": "lotr:gondor"
+}

@@ -1,0 +1,86 @@
+package com.ninuna.losttales.client.render.player;
+
+import com.ninuna.losttales.character.registry.CharacterChestTypeRegistry;
+import com.ninuna.losttales.character.registry.CharacterSkinLayout;
+import net.minecraft.util.ResourceLocation;
+
+import java.util.Locale;
+
+public final class ResolvedPlayerAppearance {
+
+    private static final String KEY_SEPARATOR = "|";
+
+    private final String modelId;
+    private final CharacterSkinLayout layout;
+    private final String armsId;
+    private final String chestTypeId;
+    private final float rendererScale;
+    private final boolean accountSkin;
+    private final ResourceLocation texture;
+    private final String rendererKey;
+
+    ResolvedPlayerAppearance(String modelId, CharacterSkinLayout layout,
+                             String armsId, String chestTypeId, float rendererScale,
+                             boolean accountSkin, ResourceLocation texture) {
+        if (modelId == null || modelId.length() == 0) {
+            throw new IllegalArgumentException("modelId must not be blank");
+        }
+        if (layout == null) {
+            throw new IllegalArgumentException("layout must not be null");
+        }
+        this.modelId = modelId;
+        this.layout = layout;
+        this.armsId = armsId == null ? "" : armsId;
+        this.chestTypeId = CharacterChestTypeRegistry.normalizeOrNone(chestTypeId);
+        this.rendererScale = rendererScale > 0.0F ? rendererScale : 1.0F;
+        this.accountSkin = accountSkin;
+        this.texture = texture;
+        this.rendererKey = rendererKey(modelId, layout, this.armsId, this.chestTypeId);
+    }
+
+    public String getModelId() {
+        return this.modelId;
+    }
+
+    public CharacterSkinLayout getLayout() {
+        return this.layout;
+    }
+
+    public String getArmsId() {
+        return this.armsId;
+    }
+
+    public String getChestTypeId() {
+        return this.chestTypeId;
+    }
+
+    public float getRendererScale() {
+        return this.rendererScale;
+    }
+
+    public boolean usesAccountSkin() {
+        return this.accountSkin;
+    }
+
+    public ResourceLocation getTexture() {
+        return this.texture;
+    }
+
+    public String getRendererKey() {
+        return this.rendererKey;
+    }
+
+    ResolvedPlayerAppearance withTexture(ResourceLocation replacement) {
+        return new ResolvedPlayerAppearance(this.modelId, this.layout,
+                this.armsId, this.chestTypeId, this.rendererScale, this.accountSkin,
+                replacement);
+    }
+
+    static String rendererKey(String modelId, CharacterSkinLayout layout,
+                              String armsId, String chestTypeId) {
+        String key = modelId + KEY_SEPARATOR + layout.name().toLowerCase(Locale.ROOT)
+                + KEY_SEPARATOR + CharacterChestTypeRegistry.normalizeOrNone(chestTypeId);
+        return armsId == null || armsId.length() == 0
+                ? key : key + KEY_SEPARATOR + armsId;
+    }
+}

@@ -1,0 +1,187 @@
+# Builds the mod on Java 8, runs the tests, then starts it on a dedicated
+# server. The LOTR and GeckoLib jars come from a private repo through a
+# read-only deploy key and are never cached or uploaded.
+
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  # Lets release.yml run this build too.
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build and test (Java 8)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      # Gradle 4.6 runs the build in the client JVM under --no-daemon.
+      GRADLE_OPTS: -Xmx3g -Dorg.gradle.daemon=false
+
+    steps:
+      - name: Check out the mod
+        uses: actions/checkout@v5
+        with:
+          # build.gradle reads the version from the tags, so fetch all of them.
+          fetch-depth: 0
+
+      # PRs from forks can't read the secret, so they skip the build.
+      - name: Check access to the build libraries
+        id: libs
+        env:
+          LIBS_SSH_KEY: ${{ secrets.LIBS_SSH_KEY }}
+          FROM_FORK: ${{ github.event.pull_request.head.repo.fork }}
+        run: |
+          if [ -n "$LIBS_SSH_KEY" ]; then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          elif [ "$FROM_FORK" = "true" ]; then
+            echo "::warning::Pull requests from forks cannot read the LOTR and GeckoLib jars, so the build is skipped."
+            echo "available=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "::error::The LIBS_SSH_KEY secret is not set. See \"Continuous integration\" in the README."
+            exit 1
+          fi
+
+      - name: Fetch the LOTR and GeckoLib jars
+        if: steps.libs.outputs.available == 'true'
+        uses: actions/checkout@v5
+        with:
+          repository: ${{ vars.LIBS_REPOSITORY || 'NiNuNas-MC-Atelier/losttales-build-libs' }}
+          ssh-key: ${{ secrets.LIBS_SSH_KEY }}
+          path: .build-libs
+          persist-credentials: false
+
+      - name: Put the jars in libs/
+        if: steps.libs.outputs.available == 'true'
+        run: |
+          mkdir -p libs
+          shopt -s nullglob
+          jars=(.build-libs/*.jar)
+          if [ ${#jars[@]} -eq 0 ]; then
+            echo "::error::The libraries repository has no jars at its root."
+            exit 1
+          fi
+          cp "${jars[@]}" libs/
+          rm -rf .build-libs
+          ls -l libs/
+
+      - name: Set up Java 8
+        if: steps.libs.outputs.available == 'true'
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '8'
+
+      # Caches ~/.gradle with the Forge workspace. libs/ isn't in it, so the jars
+      # never get cached.
+      - name: Restore the Gradle cache
+        if: steps.libs.outputs.available == 'true'
+        uses: actions/cache@v5
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('build.gradle', 'gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: gradle-${{ runner.os }}-
+
+      # LOTR's EntityPlayer patch breaks the server on setupCIWorkspace, so this
+      # uses the decomp workspace. Assets aren't needed.
+      - name: Set up the Forge workspace
+        if: steps.libs.outputs.available == 'true'
+        run: |
+          chmod +x gradlew
+          ./gradlew --stacktrace setupDecompWorkspace -x getAssets -x getAssetsIndex
+
+      - name: Build and test
+        id: build
+        if: steps.libs.outputs.available == 'true'
+        run: ./gradlew --stacktrace build
+
+      - name: Summarise the test results
+        if: always() && steps.libs.outputs.available == 'true'
+        run: |
+          python3 - <<'EOF'
+          import glob, os
+          import xml.etree.ElementTree as ET
+
+          tests = failures = errors = skipped = 0
+          failed = []
+          for path in sorted(glob.glob("build/test-results/test/*.xml")):
+              suite = ET.parse(path).getroot()
+              tests += int(suite.get("tests", 0))
+              failures += int(suite.get("failures", 0))
+              errors += int(suite.get("errors", 0))
+              skipped += int(suite.get("skipped", 0))
+              for case in suite.iter("testcase"):
+                  if case.find("failure") is not None or case.find("error") is not None:
+                      failed.append(case.get("classname", "") + "." + case.get("name", ""))
+
+          lines = ["### Tests", ""]
+          if tests == 0:
+              lines.append("No test results were written.")
+          else:
+              passed = tests - failures - errors - skipped
+              lines.append(f"{passed} passed, {failures + errors} failed, {skipped} skipped, of {tests}.")
+              if failed:
+                  lines += ["", "Failed:", ""]
+                  lines += [f"- `{name}`" for name in failed[:50]]
+                  if len(failed) > 50:
+                      lines.append(f"- and {len(failed) - 50} more")
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+              summary.write("\n".join(lines) + "\n")
+          EOF
+
+      - name: Upload the test report
+        if: failure() && steps.build.outcome == 'failure'
+        uses: actions/upload-artifact@v6
+        with:
+          name: test-report
+          path: |
+            build/reports/tests/test/
+            build/test-results/test/
+          if-no-files-found: ignore
+          retention-days: 14
+
+      # runServer rebuilds build/libs, so the release jar is copied out first.
+      - name: Keep the release jar
+        if: steps.libs.outputs.available == 'true'
+        run: |
+          mkdir -p build/release
+          cp build/libs/*.jar build/release/
+
+      - name: Start a dedicated server
+        id: server
+        if: steps.libs.outputs.available == 'true'
+        timeout-minutes: 25
+        run: python3 .github/scripts/server-start-check.py
+
+      - name: Upload the server logs
+        if: failure() && steps.server.outcome == 'failure'
+        uses: actions/upload-artifact@v6
+        with:
+          name: server-logs
+          path: |
+            eclipse/logs/
+            eclipse/crash-reports/
+            build/server-start/
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Upload the mod jar
+        if: success() && steps.libs.outputs.available == 'true'
+        uses: actions/upload-artifact@v6
+        with:
+          name: losttales-${{ github.sha }}
+          path: build/release/*.jar
+          if-no-files-found: error
+          retention-days: 14

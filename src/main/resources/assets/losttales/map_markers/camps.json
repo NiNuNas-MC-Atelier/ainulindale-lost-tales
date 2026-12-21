@@ -1,0 +1,38 @@
+{
+  "map_markers": [
+    {
+      "id": "losttales:ranger_camp",
+      "relevance": "low",
+      "icon": "shack",
+      "color": "blue",
+      "dimension": "lotr:middle_earth",
+      "x": 90.0,
+      "z": -210.0,
+      "compassFadeInRadius": 220.0,
+      "discoveryRadius": 10.0,
+      "isDiscoverable": true,
+      "hiddenUntilDiscovered": false,
+      "requiresRegionUnlock": true,
+      "hasFastTravel": false,
+      "hasWaystone": true,
+      "waystoneStructureType": "losttales:glowstone_house"
+    },
+    {
+      "id": "losttales:old_oak_camp",
+      "relevance": "low",
+      "icon": "shack",
+      "color": "green",
+      "dimension": "lotr:middle_earth",
+      "x": -260.0,
+      "z": -250.0,
+      "compassFadeInRadius": 240.0,
+      "discoveryRadius": 10.0,
+      "isDiscoverable": true,
+      "hiddenUntilDiscovered": false,
+      "requiresRegionUnlock": true,
+      "hasFastTravel": false,
+      "hasWaystone": true,
+      "waystoneStructureType": "losttales:glowstone_house"
+    }
+  ]
+}

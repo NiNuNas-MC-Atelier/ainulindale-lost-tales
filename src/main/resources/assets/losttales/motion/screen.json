@@ -1,0 +1,29 @@
+{
+  "screen.open": {
+    "duration": 220,
+    "curve": "back_out",
+    "params": { "start_x": 0, "start_y": -14, "start_scale": 1 }
+  },
+  "screen.backdrop": {
+    "duration": 150,
+    "curve": "ease_in_out"
+  },
+  "screen.control_bar": {
+    "duration": 0,
+    "curve": "back_out",
+    "params": { "delay": 31, "travel": 24 }
+  },
+  "screen.journal.fold": {
+    "duration": 140,
+    "curve": "settle"
+  },
+  "screen.journal.scroll": {
+    "follow": 0.09
+  },
+  "screen.characters.glide": {
+    "follow": 0.08
+  },
+  "screen.conversation.glide": {
+    "follow": 0.08
+  }
+}

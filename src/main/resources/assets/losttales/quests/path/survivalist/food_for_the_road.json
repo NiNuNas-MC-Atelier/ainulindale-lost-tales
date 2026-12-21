@@ -1,0 +1,55 @@
+{
+  "id": "losttales:path/survivalist/food_for_the_road",
+  "repeatable": false,
+  "restartable": true,
+  "startMode": "item",
+  "prerequisites": {
+    "completed": "losttales:path/survivalist/stone_and_shelter"
+  },
+  "stages": [
+    {
+      "id": "10",
+      "objectives": [
+        {
+          "id": "gather_wheat",
+          "type": "gather",
+          "optional": false,
+          "params": {
+            "item": "minecraft:wheat",
+            "count": "6"
+          }
+        },
+        {
+          "id": "hunt_animals",
+          "type": "kill",
+          "optional": false,
+          "params": {
+            "group": "animal",
+            "count": "2",
+            "radius": "48"
+          }
+        }
+      ]
+    },
+    {
+      "id": "20",
+      "objectives": [
+        {
+          "id": "craft_bread",
+          "type": "craft",
+          "optional": false,
+          "params": {
+            "item": "minecraft:bread",
+            "count": "2"
+          }
+        }
+      ]
+    }
+  ],
+  "rewards": {
+    "experience": "30",
+    "items": "minecraft:cooked_beef*2,minecraft:apple*2",
+    "skills": "losttales:cooking*40,losttales:husbandry*20",
+    "starter": "losttales:path/survivalist/tools_of_the_trail"
+  }
+}

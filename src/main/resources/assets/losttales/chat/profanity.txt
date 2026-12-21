@@ -1,0 +1,90 @@
+# Words the chat filter replaces, one per line as word=replacement.
+# Whole words only, also with stretched letters and common endings
+# (s, es, ies, ed, ing, er, ers, y, in, head, hole, face). The replacement
+# gets the same ending and keeps the case. Servers can add words in
+# chat.profanityWords (server/server.cfg), clients in
+# config/losttales/client/chat/profanity.txt, in the same format.
+
+# Swearing
+fuck=flip
+fuk=flip
+fuq=flip
+fck=flip
+fcuk=flip
+phuck=flip
+motherfucker=motherflipper
+shit=poop
+shite=poop
+shyt=poop
+bullshit=bullpoop
+horseshit=horsepoop
+dipshit=dippoop
+ass=bum
+arse=bum
+azz=bum
+dumbass=dumbbum
+jackass=jackbum
+bitch=witch
+biatch=witch
+bastard=rascal
+crap=crud
+piss=whizz
+dick=duck
+cock=rooster
+cocksucker=lollipop
+pussy=kitty
+cunt=carrot
+kunt=carrot
+twat=twit
+wank=plonk
+wanker=plonker
+bollocks=bobbins
+bollox=bobbins
+bellend=bellpepper
+minge=mango
+prick=pickle
+douche=dingus
+douchebag=dingusbag
+tits=teacups
+titties=teacups
+turd=nugget
+bugger=badger
+tosser=toaster
+slag=slug
+skank=skunk
+bimbo=bonbon
+slut=turnip
+whore=walnut
+hooker=hookah
+jizz=fizz
+porn=corn
+dildo=dodo
+blowjob=lollipop
+handjob=handshake
+
+# Slurs
+nigger=noodle
+nigga=noodle
+negro=nougat
+coon=raccoon
+faggot=fiddle
+fag=fiddle
+dyke=dinky
+homo=hummus
+tranny=trolley
+retard=rutabaga
+retarded=silly
+spastic=sparkle
+spaz=sparkle
+midget=minnow
+kike=kite
+chink=chipmunk
+gook=goose
+spic=spice
+spick=spice
+wetback=wetsock
+beaner=beanie
+paki=pastry
+raghead=ragdoll
+towelhead=towelrack
+jap=jam

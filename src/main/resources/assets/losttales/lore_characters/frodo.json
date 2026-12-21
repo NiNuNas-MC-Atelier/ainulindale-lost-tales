@@ -1,0 +1,8 @@
+{
+  "id": "losttales:frodo",
+  "name": "Frodo",
+  "race": "losttales:hobbit",
+  "body_type": "losttales:masculine",
+  "skin": "losttales:hobbit_shire_masculine_0",
+  "faction": "lotr:hobbit"
+}

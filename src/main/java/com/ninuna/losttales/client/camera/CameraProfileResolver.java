@@ -1,0 +1,33 @@
+package com.ninuna.losttales.client.camera;
+
+public final class CameraProfileResolver {
+    private CameraProfileResolver() {}
+
+    public static CameraProfileId resolve(
+            boolean riding, boolean swimming,
+            boolean aiming, boolean attacking, boolean combat,
+            boolean sneaking, boolean sprinting, boolean moving) {
+        if (riding) {
+            return CameraProfileId.RIDING;
+        }
+        if (swimming) {
+            return CameraProfileId.SWIMMING;
+        }
+        if (aiming) {
+            return CameraProfileId.AIMING;
+        }
+        if (attacking) {
+            return CameraProfileId.ATTACKING;
+        }
+        if (combat) {
+            return CameraProfileId.COMBAT;
+        }
+        if (sneaking) {
+            return CameraProfileId.SNEAKING;
+        }
+        if (sprinting) {
+            return CameraProfileId.SPRINTING;
+        }
+        return moving ? CameraProfileId.MOVING : CameraProfileId.STANDING;
+    }
+}

@@ -1,0 +1,191 @@
+package com.ninuna.losttales.client.window;
+
+import com.ninuna.losttales.gui.style.LostTalesUiSheet;
+import java.util.Arrays;
+import java.util.List;
+import org.junit.Test;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+public final class ToolStripTest {
+    private static final int COUNT_WIDTH = 20;
+    private static final int END_GAP = 5;
+    private static final int EDGE_GAP = 7;
+    private static final int AREA_WIDTH = LostTalesUiSheet.AREA.getWidth();
+    private static final int AREA_HEIGHT = LostTalesUiSheet.AREA.getHeight();
+    private static final int HELP_WIDTH = LostTalesUiSheet.QUESTION.getWidth();
+    private static final int SPLIT_WIDTH = LostTalesUiSheet.SPLIT.getWidth();
+    private static final int DUPLICATE_WIDTH = LostTalesUiSheet.COPY.getWidth();
+
+    private static ToolStrip.Layout conversation(int right,
+                                                     ToolStrip.Count count) {
+        return ToolStrip.layOut(0, right, 30, AREA_WIDTH,
+                AREA_HEIGHT, true, count, COUNT_WIDTH);
+    }
+
+    @Test
+    public void theHelpEndsTheStripAndTheWellStandsBeforeIt() {
+        ToolStrip.Layout laid = conversation(400, ToolStrip.Count.NONE);
+        assertTrue(laid.hasWell);
+        assertFalse(laid.counting);
+        assertEquals(400 - EDGE_GAP - HELP_WIDTH, laid.helpX);
+        assertEquals(laid.helpX - END_GAP, laid.wellRight);
+        assertEquals(400 / 3, laid.wellRight - laid.wellLeft);
+        assertEquals(laid.wellRight - 2 - LostTalesUiSheet.SEARCH.getWidth(),
+                laid.iconSlotLeft);
+        assertEquals(EDGE_GAP, laid.panelX);
+    }
+
+    @Test
+    public void theMemberListStandsRightOfTheBorderlessButton() {
+        ToolStrip.Layout laid = conversation(400, ToolStrip.Count.NONE);
+        assertEquals(laid.wellLeft - END_GAP
+                - LostTalesUiSheet.MEMBERS.getWidth(), laid.membersX);
+        assertEquals(laid.membersX - END_GAP
+                - LostTalesUiSheet.FULLSCREEN.getWidth(), laid.viewX);
+        assertEquals(laid.viewX - END_GAP - DUPLICATE_WIDTH, laid.duplicateX);
+        assertEquals(laid.duplicateX - END_GAP - SPLIT_WIDTH, laid.splitX);
+        assertEquals(laid.splitX - END_GAP - LostTalesUiSheet.COG.getWidth(),
+                laid.settingsX);
+    }
+
+    @Test
+    public void thePagesOptionsStandAgainstTheCog() {
+        ToolStrip.Layout laid = conversation(400, ToolStrip.Count.NONE);
+        ToolStrip.layOptions(laid, threeOptions(),
+                laid.panelX + laid.panelWidth, true);
+        assertEquals(3, laid.options.length);
+        assertEquals(-1, laid.overflowX);
+        assertEquals(3, laid.dividerX.length);
+        assertEquals(laid.settingsX - EDGE_GAP - 1, laid.dividerX[2]);
+        assertEquals(laid.dividerX[2] - EDGE_GAP - 5, laid.optionX[2]);
+        assertEquals(laid.optionX[2] - EDGE_GAP - 1, laid.dividerX[1]);
+        assertEquals(laid.dividerX[1] - EDGE_GAP - 5, laid.optionX[1]);
+        assertEquals(laid.optionX[1] - END_GAP - 5, laid.optionX[0]);
+        assertEquals(laid.optionX[0] - EDGE_GAP - 1, laid.dividerX[0]);
+    }
+
+    @Test
+    public void aNarrowStripPutsTheLastOptionsBehindItsOverflow() {
+        ToolStrip.Layout narrow = conversation(100 + DUPLICATE_WIDTH + END_GAP,
+                ToolStrip.Count.NONE);
+        int after = narrow.panelX + narrow.panelWidth;
+        ToolStrip.layOptions(narrow, threeOptions(), after, true);
+        assertTrue(narrow.options.length < 3);
+        assertTrue(narrow.overflowX >= 0);
+        int last = narrow.dividerX.length - 1;
+        assertEquals(narrow.settingsX - EDGE_GAP - 1, narrow.dividerX[last]);
+        assertEquals(narrow.dividerX[last] - EDGE_GAP
+                - ToolStrip.OVERFLOW_WIDTH, narrow.overflowX);
+        assertTrue(narrow.dividerX[0] >= after + EDGE_GAP);
+        for (int index = 0; index < narrow.options.length; index++) {
+            assertEquals(threeOptions().get(index).id, narrow.options[index].id);
+            assertTrue(narrow.optionX[index] < narrow.overflowX);
+        }
+    }
+
+    @Test
+    public void aPageWithNoOptionPartsOnlyThePanelButton() {
+        ToolStrip.Layout panelled = conversation(400, ToolStrip.Count.NONE);
+        ToolStrip.layOptions(panelled,
+                java.util.Collections.<PageOption>emptyList(),
+                panelled.panelX + panelled.panelWidth, true);
+        assertEquals(0, panelled.options.length);
+        assertEquals(1, panelled.dividerX.length);
+        assertEquals(panelled.settingsX - EDGE_GAP - 1, panelled.dividerX[0]);
+        ToolStrip.Layout bare = conversation(400, ToolStrip.Count.NONE);
+        ToolStrip.layOptions(bare, java.util.Collections.<PageOption>emptyList(),
+                bare.panelX + bare.panelWidth, false);
+        assertEquals(0, bare.dividerX.length);
+        assertEquals(-1, bare.overflowX);
+    }
+
+    @Test
+    public void aMarkedOptionStandsItsMarkBesideIt() {
+        OptionGlyph inbox = OptionGlyph.sprite(LostTalesUiSheet.INBOX,
+                LostTalesUiSheet.INBOX_LIT);
+        TabMark three = TabMark.pings(3);
+        OptionGlyph marked = OptionGlyph.withMark(inbox, three);
+        assertEquals(inbox.width() + OptionGlyph.MARK_GAP + three.width(),
+                marked.width());
+        assertEquals(inbox.height(), marked.height());
+        assertTrue(OptionGlyph.withMark(inbox, TabMark.NONE) == inbox);
+    }
+
+    private static List<PageOption> threeOptions() {
+        OptionGlyph glyph = OptionGlyph.pattern("#####", "#####");
+        return Arrays.asList(
+                PageOption.action("a", "A", glyph).inGroup("one", ""),
+                PageOption.action("b", "B", glyph).inGroup("one", ""),
+                PageOption.action("c", "C", glyph).inGroup("two", ""));
+    }
+
+    @Test
+    public void aStandingSearchWalksInsideTheWell() {
+        ToolStrip.Layout resting = conversation(300, ToolStrip.Count.NONE);
+        ToolStrip.Layout walking = conversation(300, ToolStrip.Count.WALK);
+        assertTrue(walking.counting);
+        assertTrue(walking.walking);
+        assertEquals(resting.wellLeft, walking.wellLeft);
+        assertEquals(resting.settingsX, walking.settingsX);
+        assertEquals(walking.iconSlotLeft - ToolStrip.GAP
+                - LostTalesUiSheet.CHEVRON_1.getWidth(), walking.nextX);
+        assertTrue(walking.countRight - COUNT_WIDTH > walking.fieldX);
+        assertTrue(walking.fieldWidth < resting.fieldWidth);
+    }
+
+    @Test
+    public void aTightWellKeepsItsFieldAndLeavesTheCountOut() {
+        ToolStrip.Layout laid = conversation(170, ToolStrip.Count.WALK);
+        assertTrue(laid.hasWell);
+        assertFalse(laid.counting);
+        assertFalse(laid.walking);
+    }
+
+    @Test
+    public void aNarrowStripKeepsNoWellAndItsButtonsBeforeTheHelp() {
+        ToolStrip.Layout laid = conversation(120, ToolStrip.Count.WALK);
+        assertFalse(laid.hasWell);
+        assertFalse(laid.counting);
+        assertEquals(120 - EDGE_GAP - HELP_WIDTH, laid.helpX);
+        assertEquals(laid.helpX - END_GAP
+                - LostTalesUiSheet.MEMBERS.getWidth(), laid.membersX);
+        assertEquals(laid.membersX - END_GAP
+                - LostTalesUiSheet.FULLSCREEN.getWidth(), laid.viewX);
+    }
+
+    @Test
+    public void aPagesStripHasItsOwnPanelButtonAndNoMemberList() {
+        int questWidth = LostTalesUiSheet.QUEST.getWidth();
+        ToolStrip.Layout page = ToolStrip.layOut(0, 400, 30,
+                questWidth, LostTalesUiSheet.QUEST.getHeight(), false,
+                ToolStrip.Count.NONE, COUNT_WIDTH);
+        ToolStrip.Layout chat = conversation(400, ToolStrip.Count.NONE);
+        assertFalse(page.hasMembers);
+        assertEquals(chat.helpX, page.helpX);
+        assertEquals(page.helpX - END_GAP, page.wellRight);
+        assertEquals(chat.wellRight, page.wellRight);
+        assertEquals(chat.wellRight - chat.wellLeft,
+                page.wellRight - page.wellLeft);
+        assertEquals(page.wellLeft - END_GAP
+                - LostTalesUiSheet.FULLSCREEN.getWidth(), page.viewX);
+        assertEquals(page.viewX - END_GAP - DUPLICATE_WIDTH, page.duplicateX);
+        assertEquals(page.duplicateX - END_GAP - SPLIT_WIDTH, page.splitX);
+        assertEquals(page.splitX - END_GAP - LostTalesUiSheet.COG.getWidth(),
+                page.settingsX);
+        assertEquals(EDGE_GAP, page.panelX);
+    }
+
+    @Test
+    public void aPagesCountStandsAgainstTheIconWithoutChevrons() {
+        ToolStrip.Layout found = ToolStrip.layOut(0, 400, 30,
+                0, 0, false, ToolStrip.Count.FOUND, COUNT_WIDTH);
+        assertTrue(found.counting);
+        assertFalse(found.walking);
+        assertEquals(found.iconSlotLeft - ToolStrip.GAP, found.countRight);
+        assertEquals("no panel button: a width of none",
+                0, found.panelWidth);
+    }
+}

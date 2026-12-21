@@ -1,0 +1,8 @@
+{
+  "id": "losttales:eomer",
+  "name": "Éomer",
+  "race": "losttales:human",
+  "body_type": "losttales:masculine",
+  "skin": "losttales:human_rohan_masculine_0",
+  "faction": "lotr:rohan"
+}

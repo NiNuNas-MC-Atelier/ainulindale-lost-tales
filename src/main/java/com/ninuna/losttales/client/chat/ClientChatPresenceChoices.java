@@ -1,0 +1,198 @@
+package com.ninuna.losttales.client.chat;
+
+import com.ninuna.losttales.chat.ChatPresence;
+import com.ninuna.losttales.chat.ChatPresenceIdentity;
+import com.ninuna.losttales.chat.ChatStatusLine;
+import com.ninuna.losttales.client.character.LostTalesClientAccount;
+import com.ninuna.losttales.config.LostTalesConfigFiles;
+import com.ninuna.losttales.util.LostTalesTextFiles;
+import java.io.File;
+import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+public final class ClientChatPresenceChoices {
+    static final String FOLDER = LostTalesConfigFiles.CHAT_PRESENCE;
+    static final int MAX_CHOICES = 512;
+    private static final char SEPARATOR = '\t';
+
+    private static File storeFile;
+    private static final LinkedHashMap<String, ChatPresence> CHOICES =
+            new LinkedHashMap<String, ChatPresence>(32, 0.75F, true);
+    private static final LinkedHashMap<String, String> LINES =
+            new LinkedHashMap<String, String>(32, 0.75F, true);
+    private static final String LINE_WORD = "line";
+
+    private ClientChatPresenceChoices() {}
+
+    public static synchronized void initialize(File configDirectory) {
+        initialize(configDirectory, configDirectory == null ? null
+                : LostTalesClientAccount.signedInId());
+    }
+
+    static synchronized void initialize(File configDirectory, UUID accountId) {
+        storeFile = configDirectory == null || accountId == null ? null
+                : new File(new File(configDirectory, FOLDER),
+                        accountId.toString() + ".txt");
+        CHOICES.clear();
+        LINES.clear();
+        List<String> lines = readLines(storeFile);
+        if (lines != null) {
+            load(lines);
+        }
+    }
+
+    static synchronized Map<ChatPresenceIdentity, ChatPresence> forPlace(
+            String serverKey) {
+        Map<ChatPresenceIdentity, ChatPresence> found =
+                new LinkedHashMap<ChatPresenceIdentity, ChatPresence>();
+        if (!isUsableKey(serverKey)) {
+            return found;
+        }
+        String prefix = serverKey + SEPARATOR;
+        for (Map.Entry<String, ChatPresence> entry : CHOICES.entrySet()) {
+            if (entry.getKey().startsWith(prefix)) {
+                ChatPresenceIdentity identity = ChatPresenceIdentity.fromText(
+                        entry.getKey().substring(prefix.length()));
+                if (identity != null) {
+                    found.put(identity, entry.getValue());
+                }
+            }
+        }
+        return found;
+    }
+
+    static synchronized Map<ChatPresenceIdentity, String> linesForPlace(
+            String serverKey) {
+        Map<ChatPresenceIdentity, String> found =
+                new LinkedHashMap<ChatPresenceIdentity, String>();
+        if (!isUsableKey(serverKey)) {
+            return found;
+        }
+        String prefix = serverKey + SEPARATOR;
+        for (Map.Entry<String, String> entry : LINES.entrySet()) {
+            if (entry.getKey().startsWith(prefix)) {
+                ChatPresenceIdentity identity = ChatPresenceIdentity.fromText(
+                        entry.getKey().substring(prefix.length()));
+                if (identity != null) {
+                    found.put(identity, entry.getValue());
+                }
+            }
+        }
+        return found;
+    }
+
+    static synchronized void rememberLine(String serverKey,
+                                          ChatPresenceIdentity identity,
+                                          String line) {
+        if (!isUsableKey(serverKey) || identity == null) {
+            return;
+        }
+        String key = serverKey + SEPARATOR + identity.toText();
+        String cleaned = ChatStatusLine.clean(line);
+        if (cleaned.length() == 0) {
+            LINES.remove(key);
+        } else {
+            LINES.put(key, cleaned);
+            trim();
+        }
+        save();
+    }
+
+    static synchronized void remember(String serverKey,
+                                      ChatPresenceIdentity identity,
+                                      ChatPresence presence) {
+        if (!isUsableKey(serverKey) || identity == null || presence == null
+                || !presence.isChoosable()) {
+            return;
+        }
+        String key = serverKey + SEPARATOR + identity.toText();
+        if (presence == ChatPresence.ONLINE) {
+            CHOICES.remove(key);
+        } else {
+            CHOICES.put(key, presence);
+            trim();
+        }
+        save();
+    }
+
+    static synchronized List<String> describe() {
+        List<String> lines = new ArrayList<String>(CHOICES.size() + 1);
+        lines.add("# Lost Tales chat statuses: server, identity, status;"
+                + " or server, identity, line, status line.");
+        for (Map.Entry<String, ChatPresence> choice : CHOICES.entrySet()) {
+            lines.add(choice.getKey() + SEPARATOR + choice.getValue().getId());
+        }
+        for (Map.Entry<String, String> line : LINES.entrySet()) {
+            lines.add(line.getKey() + SEPARATOR + LINE_WORD + SEPARATOR
+                    + line.getValue());
+        }
+        return lines;
+    }
+
+    static synchronized void load(List<String> lines) {
+        for (String raw : lines) {
+            String line = raw == null ? "" : raw.trim();
+            if (line.length() == 0 || line.startsWith("#")) {
+                continue;
+            }
+            String[] parts = line.split(String.valueOf(SEPARATOR));
+            if (parts.length == 4 && LINE_WORD.equals(parts[2])
+                    && isUsableKey(parts[0])) {
+                ChatPresenceIdentity identity =
+                        ChatPresenceIdentity.fromText(parts[1]);
+                String status = ChatStatusLine.clean(parts[3]);
+                if (identity != null && status.length() > 0) {
+                    LINES.put(parts[0] + SEPARATOR + identity.toText(),
+                            status);
+                    trim();
+                }
+                continue;
+            }
+            if (parts.length != 3 || !isUsableKey(parts[0])) {
+                continue;
+            }
+            ChatPresenceIdentity identity =
+                    ChatPresenceIdentity.fromText(parts[1]);
+            ChatPresence presence = ChatPresence.fromId(parts[2]);
+            if (identity != null && presence != null && presence.isChoosable()
+                    && presence != ChatPresence.ONLINE) {
+                CHOICES.put(parts[0] + SEPARATOR + identity.toText(), presence);
+                trim();
+            }
+        }
+    }
+
+    private static boolean isUsableKey(String serverKey) {
+        return serverKey != null && serverKey.length() > 0
+                && serverKey.indexOf(SEPARATOR) < 0;
+    }
+
+    private static void trim() {
+        while (CHOICES.size() > MAX_CHOICES) {
+            Iterator<String> oldest = CHOICES.keySet().iterator();
+            oldest.next();
+            oldest.remove();
+        }
+        while (LINES.size() > MAX_CHOICES) {
+            Iterator<String> oldest = LINES.keySet().iterator();
+            oldest.next();
+            oldest.remove();
+        }
+    }
+
+    private static void save() {
+        File file = storeFile;
+        if (file == null) {
+            return;
+        }
+        LostTalesTextFiles.writeLines(file, describe());
+    }
+
+    private static List<String> readLines(File file) {
+        return LostTalesTextFiles.readLines(file, 2 * MAX_CHOICES + 1);
+    }
+}

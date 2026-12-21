@@ -1,0 +1,8 @@
+{
+  "id": "losttales:elrond",
+  "name": "Elrond",
+  "race": "losttales:elf",
+  "body_type": "losttales:masculine",
+  "skin": "losttales:elf_high_masculine_4",
+  "faction": "lotr:high_elf"
+}

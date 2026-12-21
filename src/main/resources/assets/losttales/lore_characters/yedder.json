@@ -1,0 +1,8 @@
+{
+  "id": "losttales:yedder",
+  "name": "Yedder",
+  "race": "losttales:uruk",
+  "body_type": "losttales:neutral",
+  "skin": "losttales:uruk_hai_2",
+  "faction": "lotr:isengard"
+}

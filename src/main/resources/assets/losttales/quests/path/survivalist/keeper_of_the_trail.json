@@ -1,0 +1,75 @@
+{
+  "id": "losttales:path/survivalist/keeper_of_the_trail",
+  "repeatable": false,
+  "restartable": true,
+  "startMode": "item",
+  "prerequisites": {
+    "completed": "losttales:path/survivalist/night_watch"
+  },
+  "stages": [
+    {
+      "id": "10",
+      "objectives": [
+        {
+          "id": "carry_food",
+          "type": "gather",
+          "optional": false,
+          "params": {
+            "item": "minecraft:bread,minecraft:cooked_beef,minecraft:cooked_porkchop,minecraft:cooked_chicken,minecraft:baked_potato",
+            "count": "6"
+          }
+        },
+        {
+          "id": "carry_torches",
+          "type": "gather",
+          "optional": false,
+          "params": {
+            "item": "minecraft:torch",
+            "count": "16"
+          }
+        }
+      ]
+    },
+    {
+      "id": "20",
+      "objectives": [
+        {
+          "id": "craft_compass",
+          "type": "craft",
+          "optional": false,
+          "params": {
+            "item": "minecraft:compass",
+            "count": "1"
+          }
+        },
+        {
+          "id": "craft_fishing_rod",
+          "type": "craft",
+          "optional": false,
+          "params": {
+            "item": "minecraft:fishing_rod",
+            "count": "1"
+          }
+        }
+      ]
+    },
+    {
+      "id": "30",
+      "objectives": [
+        {
+          "id": "gather_fish",
+          "type": "gather",
+          "optional": false,
+          "params": {
+            "item": "minecraft:fish",
+            "count": "2"
+          }
+        }
+      ]
+    }
+  ],
+  "rewards": {
+    "experience": "75",
+    "items": "minecraft:emerald*2,minecraft:golden_apple*1"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "id": "losttales:arassuil",
+  "name": "Arassuil",
+  "race": "losttales:human",
+  "body_type": "losttales:masculine",
+  "skin": "losttales:human_ranger_masculine_0",
+  "faction": "lotr:ranger_north"
+}

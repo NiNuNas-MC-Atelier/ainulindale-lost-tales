@@ -1,0 +1,98 @@
+package com.ninuna.losttales.client.chat;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
+
+import com.ninuna.losttales.chat.ChatPresence;
+import com.ninuna.losttales.chat.ChatPresenceIdentity;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.junit.After;
+import org.junit.Test;
+
+public final class ClientChatPresenceChoicesTest {
+    private static final UUID ALDRIC = new UUID(7L, 8L);
+
+    @After
+    public void forget() {
+        ClientChatPresenceChoices.initialize(null, null);
+    }
+
+    @Test
+    public void aChoiceIsKeptForItsServerAlone() {
+        ClientChatPresenceChoices.initialize(null, null);
+        ClientChatPresenceChoices.remember("play.example.org",
+                ChatPresenceIdentity.character(ALDRIC), ChatPresence.INVISIBLE);
+        ClientChatPresenceChoices.remember("play.example.org",
+                ChatPresenceIdentity.ACCOUNT, ChatPresence.DO_NOT_DISTURB);
+        Map<ChatPresenceIdentity, ChatPresence> here =
+                ClientChatPresenceChoices.forPlace("play.example.org");
+        assertEquals(ChatPresence.INVISIBLE,
+                here.get(ChatPresenceIdentity.character(ALDRIC)));
+        assertEquals(ChatPresence.DO_NOT_DISTURB,
+                here.get(ChatPresenceIdentity.ACCOUNT));
+        assertTrue(ClientChatPresenceChoices.forPlace("elsewhere").isEmpty());
+    }
+
+    @Test
+    public void onlineIsKeptAsNoLine() {
+        ClientChatPresenceChoices.initialize(null, null);
+        ClientChatPresenceChoices.remember("server",
+                ChatPresenceIdentity.ACCOUNT, ChatPresence.AWAY);
+        ClientChatPresenceChoices.remember("server",
+                ChatPresenceIdentity.ACCOUNT, ChatPresence.ONLINE);
+        assertTrue(ClientChatPresenceChoices.forPlace("server").isEmpty());
+        assertEquals(1, ClientChatPresenceChoices.describe().size());
+    }
+
+    @Test
+    public void aStatusLineIsKeptBesideTheStatus() {
+        ClientChatPresenceChoices.initialize(null, null);
+        ClientChatPresenceChoices.rememberLine("server",
+                ChatPresenceIdentity.character(ALDRIC), "  Out \u00a7chunting ");
+        ClientChatPresenceChoices.rememberLine("server",
+                ChatPresenceIdentity.ACCOUNT, "Brewing");
+        ClientChatPresenceChoices.rememberLine("server",
+                ChatPresenceIdentity.ACCOUNT, "");
+        Map<ChatPresenceIdentity, String> here =
+                ClientChatPresenceChoices.linesForPlace("server");
+        assertEquals(1, here.size());
+        assertEquals("Out hunting",
+                here.get(ChatPresenceIdentity.character(ALDRIC)));
+        assertTrue(ClientChatPresenceChoices.forPlace("server").isEmpty());
+        List<String> lines = ClientChatPresenceChoices.describe();
+        ClientChatPresenceChoices.initialize(null, null);
+        ClientChatPresenceChoices.load(lines);
+        assertEquals("Out hunting", ClientChatPresenceChoices
+                .linesForPlace("server")
+                .get(ChatPresenceIdentity.character(ALDRIC)));
+        ClientChatPresenceChoices.initialize(null, null);
+        ClientChatPresenceChoices.load(Arrays.asList(
+                "server\taccount\tline\t   ",
+                "server\tnobody\tline\tHello",
+                "server\taccount\tnote\tHello"));
+        assertTrue(ClientChatPresenceChoices.linesForPlace("server").isEmpty());
+    }
+
+    @Test
+    public void theFileRoundTripsAndSkipsWhatItCannotRead() {
+        ClientChatPresenceChoices.initialize(null, null);
+        ClientChatPresenceChoices.remember("server",
+                ChatPresenceIdentity.character(ALDRIC), ChatPresence.AWAY);
+        List<String> lines = ClientChatPresenceChoices.describe();
+        ClientChatPresenceChoices.initialize(null, null);
+        ClientChatPresenceChoices.load(lines);
+        assertEquals(ChatPresence.AWAY, ClientChatPresenceChoices
+                .forPlace("server").get(ChatPresenceIdentity.character(ALDRIC)));
+        ClientChatPresenceChoices.initialize(null, null);
+        ClientChatPresenceChoices.load(Arrays.asList(
+                "server\taccount\toffline",
+                "server\tnobody\taway",
+                "server\taccount\tbusy",
+                "\taccount\taway",
+                "server\taccount"));
+        assertTrue(ClientChatPresenceChoices.forPlace("server").isEmpty());
+    }
+}

@@ -1,0 +1,8 @@
+{
+  "id": "losttales:gandalf",
+  "name": "Gandalf",
+  "race": "losttales:human",
+  "body_type": "losttales:masculine",
+  "skin": "losttales:human_bree_masculine_0",
+  "faction": "lotr:ranger_north"
+}

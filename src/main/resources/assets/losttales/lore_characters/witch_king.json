@@ -1,0 +1,8 @@
+{
+  "id": "losttales:witch_king",
+  "name": "Witch-king",
+  "race": "losttales:human",
+  "body_type": "losttales:masculine",
+  "skin": "losttales:human_harnedor_masculine_4",
+  "faction": "lotr:near_harad"
+}

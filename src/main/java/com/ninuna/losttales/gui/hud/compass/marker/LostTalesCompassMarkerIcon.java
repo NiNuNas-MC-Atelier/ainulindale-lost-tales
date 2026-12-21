@@ -1,0 +1,109 @@
+package com.ninuna.losttales.gui.hud.compass.marker;
+
+import com.ninuna.losttales.LostTalesMetaData;
+import java.util.Locale;
+import net.minecraft.util.ResourceLocation;
+
+public enum LostTalesCompassMarkerIcon {
+    QUEST(0, 0, 4, 13, 2, 15),
+    HOSTILE(18, 0, 5, 12, 5, 12),
+    UNDISCOVERED(36, 0, 4, 13, 2, 15),
+    POINT_OF_INTEREST(54, 0, 4, 13, 2, 15),
+    PERSONAL(72, 0, 4, 13, 2, 15),
+    N(0, 18, 6, 11, 6, 11),
+    NE(18, 18, 4, 13, 6, 11),
+    E(36, 18, 7, 10, 6, 11),
+    SE(54, 18, 5, 12, 6, 11),
+    S(72, 18, 7, 10, 6, 11),
+    SW(90, 18, 4, 13, 6, 11),
+    W(108, 18, 6, 11, 6, 11),
+    NW(126, 18, 3, 14, 6, 11),
+    SHACK(0, 36, 2, 15, 3, 15),
+    GRAVEYARD(18, 36, 3, 14, 3, 14),
+    FOREST(36, 36, 3, 14, 1, 16),
+    MOUNTAINS(54, 36, 1, 16, 2, 16),
+    PORT(72, 36, 3, 14, 3, 15),
+    BIG_PORT(90, 36, 3, 14, 2, 16),
+    BRIDGE(108, 36, 1, 16, 3, 14),
+    SMALL_BRIDGE(126, 36, 1, 16, 7, 14),
+    CAMP(144, 36, 3, 14, 2, 15),
+    FELLOWSHIP_PURPLE(72, 0, 4, 13, 2, 15),
+    FELLOWSHIP_YELLOW(72, 0, 4, 13, 2, 15),
+    FELLOWSHIP_BLUE(72, 0, 4, 13, 2, 15),
+    FELLOWSHIP_GREEN(72, 0, 4, 13, 2, 15);
+
+    public static final ResourceLocation TEXTURE = new ResourceLocation(LostTalesMetaData.MOD_ID, "textures/gui/map_markers.png");
+    public static final int TEXTURE_WIDTH = 197;
+    public static final int TEXTURE_HEIGHT = 71;
+    public static final int WIDTH = 17;
+    public static final int HEIGHT = 17;
+
+    // Glyphs are drawn around the middle of their 17 pixel cell. Move this if the atlas shifts a
+    // glyph. LostTalesCompassMarkerIconArtBoundsTest checks it.
+    public static final float ART_CENTER_X = 8.5F;
+
+    private final int u;
+    private final int v;
+    private final int artLeft;
+    private final int artRight;
+    private final int artTop;
+    private final int artBottom;
+
+    LostTalesCompassMarkerIcon(int u, int v,
+                               int artLeft, int artRight,
+                               int artTop, int artBottom) {
+        this.u = u;
+        this.v = v;
+        this.artLeft = artLeft;
+        this.artRight = artRight;
+        this.artTop = artTop;
+        this.artBottom = artBottom;
+    }
+
+    public int getU() {
+        return u;
+    }
+
+    public int getV() {
+        return v;
+    }
+
+    // Use these, not the cell, to anchor, hit-test or label. The cell has transparent margin,
+    // mostly on the right.
+    public float getArtLeft() {
+        return artLeft;
+    }
+
+    public float getArtRight() {
+        return artRight;
+    }
+
+    public float getArtTop() {
+        return artTop;
+    }
+
+    public float getArtBottom() {
+        return artBottom;
+    }
+
+    public float getArtCenterX() {
+        return (artLeft + artRight) * 0.5F;
+    }
+
+    public float getArtCenterY() {
+        return (artTop + artBottom) * 0.5F;
+    }
+
+    public static LostTalesCompassMarkerIcon fromName(String name) {
+        if (name == null || name.length() == 0) {
+            return UNDISCOVERED;
+        }
+        String normalized = name.trim().toUpperCase(Locale.ROOT);
+        for (LostTalesCompassMarkerIcon icon : values()) {
+            if (icon.name().equals(normalized)) {
+                return icon;
+            }
+        }
+        return UNDISCOVERED;
+    }
+}

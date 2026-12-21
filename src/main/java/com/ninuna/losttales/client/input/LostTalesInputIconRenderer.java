@@ -1,0 +1,380 @@
+package com.ninuna.losttales.client.input;
+
+import com.ninuna.losttales.client.input.LostTalesInputBinding.Type;
+import com.ninuna.losttales.client.input.LostTalesInputIconAnimation.Pose;
+import com.ninuna.losttales.client.input.LostTalesInputIconAtlas.Sprite;
+import com.ninuna.losttales.gui.style.LostTalesColors;
+import com.ninuna.losttales.gui.style.LostTalesDisplayPixels;
+import com.ninuna.losttales.gui.style.LostTalesUiInk;
+import cpw.mods.fml.relauncher.Side;
+import cpw.mods.fml.relauncher.SideOnly;
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.HashMap;
+import java.util.Map;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.FontRenderer;
+import net.minecraft.client.renderer.OpenGlHelper;
+import net.minecraft.client.renderer.Tessellator;
+import net.minecraft.client.resources.IResource;
+import net.minecraft.client.resources.IResourceManager;
+import net.minecraft.client.settings.KeyBinding;
+import org.lwjgl.input.Keyboard;
+import org.lwjgl.opengl.GL11;
+
+@SideOnly(Side.CLIENT)
+public final class LostTalesInputIconRenderer {
+    public static final int BASE_ICON_HEIGHT = LostTalesInputIconAtlas.SPRITE_HEIGHT;
+    private static final int FALLBACK_HORIZONTAL_PADDING = 4;
+    private static final int FALLBACK_MIN_WIDTH = 13;
+
+    private static volatile boolean textureStatusKnown;
+    private static volatile boolean textureAvailable;
+    private static final Map<Integer, LostTalesInputIconAnimation>
+            KEY_ANIMATIONS =
+                    new HashMap<Integer, LostTalesInputIconAnimation>();
+
+    private LostTalesInputIconRenderer() {}
+
+    public static int drawKeyBinding(Minecraft minecraft, KeyBinding keyBinding, float x, float y, float scale) {
+        return drawKeyBinding(minecraft, keyBinding, x, y, scale, 1.0F);
+    }
+
+    public static int drawKeyBinding(Minecraft minecraft, KeyBinding keyBinding,
+                                     float x, float y, float scale, float alpha) {
+        int keyCode = keyBinding == null ? Integer.MIN_VALUE : keyBinding.getKeyCode();
+        return drawInput(minecraft, LostTalesInputBinding.getType(keyBinding), keyCode,
+                x, y, scale, alpha);
+    }
+
+    public static int drawMouseWheel(Minecraft minecraft, float x, float y, float scale) {
+        return drawInput(minecraft, Type.MOUSE_WHEEL, 0, x, y, scale);
+    }
+
+    public static int measureKeyBinding(
+            Minecraft minecraft, KeyBinding keyBinding, float scale) {
+        int keyCode = keyBinding == null
+                ? Integer.MIN_VALUE : keyBinding.getKeyCode();
+        return measureInput(minecraft,
+                LostTalesInputBinding.getType(keyBinding), keyCode, scale);
+    }
+
+    public static float windowScale() {
+        int factor = LostTalesDisplayPixels.scaleFactor();
+        return factor <= 1 ? 1.0F : (factor - 1) / (float)factor;
+    }
+
+    public static float windowHeight() {
+        return BASE_ICON_HEIGHT * windowScale();
+    }
+
+    public static float windowWidth(Minecraft minecraft, int keyCode) {
+        return windowWidth(minecraft, Type.KEYBOARD, keyCode);
+    }
+
+    public static float windowWidth(Minecraft minecraft, Type type,
+                                    int keyCode) {
+        return measureInput(minecraft, type, keyCode, 1.0F) * windowScale();
+    }
+
+    public static float windowTop(float top, int height) {
+        int factor = LostTalesDisplayPixels.scaleFactor();
+        return top + LostTalesUiInk.centredStart(height * factor,
+                Math.round(windowHeight() * factor)) / (float)factor;
+    }
+
+    public static int measureInput(
+            Minecraft minecraft, Type type, int keyCode, float scale) {
+        if (minecraft == null || scale <= 0.0F) {
+            return 0;
+        }
+        Sprite sprite = LostTalesInputIconAtlas.findSprite(type, keyCode);
+        if (sprite != null && isTextureAvailable(minecraft)) {
+            return (int)Math.ceil(sprite.getWidth() * scale);
+        }
+        String label = LostTalesInputBinding.getFallbackLabel(type, keyCode);
+        FontRenderer font = minecraft.fontRenderer;
+        int width = font == null ? FALLBACK_MIN_WIDTH
+                : Math.max(FALLBACK_MIN_WIDTH,
+                font.getStringWidth(label) + FALLBACK_HORIZONTAL_PADDING * 2);
+        return (int)Math.ceil(width * scale);
+    }
+
+    public static int drawInput(Minecraft minecraft, Type type, int keyCode, float x, float y, float scale) {
+        return drawInput(minecraft, type, keyCode, x, y, scale, 1.0F);
+    }
+
+    public static int drawInput(Minecraft minecraft, Type type, int keyCode,
+                                float x, float y, float scale, float alpha) {
+        if (minecraft == null || scale <= 0.0F || alpha <= 0.0F) {
+            return measureInput(minecraft, type, keyCode, scale);
+        }
+        float opacity = Math.min(1.0F, alpha);
+
+        Sprite sprite = LostTalesInputIconAtlas.findSprite(type, keyCode);
+        Pose pose = animationPose(type, keyCode);
+        if (sprite != null && isTextureAvailable(minecraft)) {
+            drawSprite(minecraft, sprite, pose, x, y, scale, opacity);
+            return (int) Math.ceil(sprite.getWidth() * scale);
+        }
+
+        String label = LostTalesInputBinding.getFallbackLabel(type, keyCode);
+        return drawFallback(minecraft.fontRenderer, label, pose, x, y, scale, opacity);
+    }
+
+    public static void onResourceManagerReload(IResourceManager resourceManager) {
+        textureAvailable = resourceExists(resourceManager);
+        textureStatusKnown = true;
+    }
+
+    private static boolean isTextureAvailable(Minecraft minecraft) {
+        if (!textureStatusKnown) {
+            onResourceManagerReload(minecraft.getResourceManager());
+        }
+        return textureAvailable;
+    }
+
+    private static boolean resourceExists(IResourceManager resourceManager) {
+        if (resourceManager == null) {
+            return false;
+        }
+
+        InputStream input = null;
+        try {
+            IResource resource = resourceManager.getResource(LostTalesInputIconAtlas.TEXTURE);
+            input = resource == null ? null : resource.getInputStream();
+            return input != null;
+        } catch (IOException ignored) {
+            return false;
+        } catch (RuntimeException ignored) {
+            return false;
+        } finally {
+            if (input != null) {
+                try {
+                    input.close();
+                } catch (IOException ignored) {
+                    // The check is already done.
+                }
+            }
+        }
+    }
+
+    private static Pose animationPose(Type type, int keyCode) {
+        if (type != Type.KEYBOARD) {
+            return LostTalesInputIconAnimation.staticPose();
+        }
+        Integer animationKey = Integer.valueOf(keyCode);
+        LostTalesInputIconAnimation animation = KEY_ANIMATIONS.get(animationKey);
+        if (animation == null) {
+            animation = new LostTalesInputIconAnimation();
+            KEY_ANIMATIONS.put(animationKey, animation);
+        }
+        return animation.pose(
+                isKeyboardKeyDown(keyCode), System.nanoTime(), keyCode);
+    }
+
+    private static boolean isKeyboardKeyDown(int keyCode) {
+        try {
+            return Keyboard.isCreated() && Keyboard.isKeyDown(keyCode);
+        } catch (RuntimeException ignored) {
+            return false;
+        }
+    }
+
+    private static void drawSprite(
+            Minecraft minecraft, Sprite sprite, Pose pose,
+            float x, float y, float scale, float alpha) {
+        GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT | GL11.GL_CURRENT_BIT | GL11.GL_TEXTURE_BIT);
+        GL11.glPushMatrix();
+        try {
+            GL11.glTranslatef(x, y, 0.0F);
+            GL11.glScalef(scale, scale, 1.0F);
+            GL11.glEnable(GL11.GL_TEXTURE_2D);
+            GL11.glEnable(GL11.GL_BLEND);
+            OpenGlHelper.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA, 1, 0);
+            minecraft.getTextureManager().bindTexture(LostTalesInputIconAtlas.TEXTURE);
+
+            if (pose.getShadowAlpha() > 0.0F) {
+                GL11.glPushMatrix();
+                try {
+                    applyPoseTransform(pose, sprite.getWidth(),
+                            sprite.getHeight(), true);
+                    GL11.glColor4f(LostTalesColors.redF(LostTalesColors.PLUM_BLACK),
+                            LostTalesColors.greenF(LostTalesColors.PLUM_BLACK),
+                            LostTalesColors.blueF(LostTalesColors.PLUM_BLACK),
+                            pose.getShadowAlpha() * alpha);
+                    drawSpriteLayers(sprite, pose.getFrame());
+                } finally {
+                    GL11.glPopMatrix();
+                }
+            }
+
+            GL11.glPushMatrix();
+            try {
+                applyPoseTransform(pose, sprite.getWidth(),
+                        sprite.getHeight(), false);
+                float brightness = pose.getBrightness();
+                float warmth = pose.getPressure();
+                GL11.glColor4f(brightness,
+                        brightness * (1.0F - 0.018F * warmth),
+                        brightness * (1.0F - 0.045F * warmth), alpha);
+                drawSpriteLayers(sprite, pose.getFrame());
+
+                float highlightAlpha = Math.max(0.0F,
+                        Math.min(0.065F, (brightness - 1.0F) * 0.85F));
+                if (highlightAlpha > 0.003F) {
+                    OpenGlHelper.glBlendFunc(
+                            GL11.GL_SRC_ALPHA, GL11.GL_ONE, 1, 0);
+                    GL11.glColor4f(LostTalesColors.redF(LostTalesColors.HONEY),
+                            LostTalesColors.greenF(LostTalesColors.HONEY),
+                            LostTalesColors.blueF(LostTalesColors.HONEY),
+                            highlightAlpha * alpha);
+                    drawSpriteLayers(sprite, pose.getFrame());
+                    OpenGlHelper.glBlendFunc(GL11.GL_SRC_ALPHA,
+                            GL11.GL_ONE_MINUS_SRC_ALPHA, 1, 0);
+                }
+            } finally {
+                GL11.glPopMatrix();
+            }
+        } finally {
+            GL11.glPopMatrix();
+            GL11.glPopAttrib();
+        }
+    }
+
+    private static void applyPoseTransform(
+            Pose pose, int width, int height, boolean shadow) {
+        float offsetX = pose.getOffsetX();
+        float offsetY = pose.getOffsetY();
+        if (shadow) {
+            offsetX += pose.getShadowOffsetX();
+            offsetY += pose.getShadowOffsetY();
+        }
+        GL11.glTranslatef(offsetX, offsetY, 0.0F);
+        GL11.glTranslatef(width * 0.5F, height * 0.5F, 0.0F);
+        GL11.glRotatef(pose.getRotationDegrees()
+                * (shadow ? 0.65F : 1.0F), 0.0F, 0.0F, 1.0F);
+        GL11.glScalef(pose.getScaleX(), pose.getScaleY(), 1.0F);
+        GL11.glTranslatef(-width * 0.5F, -height * 0.5F, 0.0F);
+    }
+
+    private static void drawSpriteLayers(Sprite sprite, int frame) {
+        drawAtlasQuad(0.0F, 0.0F,
+                sprite.getWidth(), sprite.getHeight(),
+                sprite.getU(frame), sprite.getV(frame),
+                sprite.getWidth(), sprite.getHeight());
+        if (sprite.hasGlyph()) {
+            drawAtlasQuad(sprite.getGlyphOffsetX(),
+                    sprite.getGlyphOffsetY(frame),
+                    sprite.getGlyphWidth(), sprite.getGlyphHeight(),
+                    sprite.getGlyphU(), sprite.getGlyphV(),
+                    sprite.getGlyphWidth(), sprite.getGlyphHeight());
+        }
+    }
+
+    private static void drawAtlasQuad(
+            float x, float y, float width, float height,
+            int u, int v, int sourceWidth, int sourceHeight) {
+        float u0 = (float)u
+                / (float)LostTalesInputIconAtlas.TEXTURE_WIDTH;
+        float u1 = (float)(u + sourceWidth)
+                / (float)LostTalesInputIconAtlas.TEXTURE_WIDTH;
+        float v0 = (float)v
+                / (float)LostTalesInputIconAtlas.TEXTURE_HEIGHT;
+        float v1 = (float)(v + sourceHeight)
+                / (float)LostTalesInputIconAtlas.TEXTURE_HEIGHT;
+        Tessellator tessellator = Tessellator.instance;
+        tessellator.startDrawingQuads();
+        tessellator.addVertexWithUV(
+                x, y + height, 0.0D, u0, v1);
+        tessellator.addVertexWithUV(
+                x + width, y + height, 0.0D, u1, v1);
+        tessellator.addVertexWithUV(
+                x + width, y, 0.0D, u1, v0);
+        tessellator.addVertexWithUV(x, y, 0.0D, u0, v0);
+        tessellator.draw();
+    }
+
+    private static int drawFallback(
+            FontRenderer font, String label, Pose pose,
+            float x, float y, float scale, float alpha) {
+        if (font == null) {
+            return 0;
+        }
+        if (label == null || label.length() == 0) {
+            label = "?";
+        }
+
+        int width = Math.max(FALLBACK_MIN_WIDTH, font.getStringWidth(label) + FALLBACK_HORIZONTAL_PADDING * 2);
+        GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT | GL11.GL_CURRENT_BIT | GL11.GL_TEXTURE_BIT);
+        GL11.glPushMatrix();
+        try {
+            GL11.glTranslatef(x, y, 0.0F);
+            GL11.glScalef(scale, scale, 1.0F);
+            if (pose.getShadowAlpha() > 0.0F) {
+                GL11.glPushMatrix();
+                try {
+                    applyPoseTransform(pose, width, BASE_ICON_HEIGHT, true);
+                    int shadowAlpha = Math.max(0, Math.min(255,
+                            Math.round(pose.getShadowAlpha() * alpha * 255.0F)));
+                    drawRect(0, 0, width, BASE_ICON_HEIGHT,
+                            LostTalesColors.withAlpha(LostTalesColors.PLUM_BLACK,
+                                    shadowAlpha));
+                } finally {
+                    GL11.glPopMatrix();
+                }
+            }
+            GL11.glPushMatrix();
+            try {
+                applyPoseTransform(pose, width, BASE_ICON_HEIGHT, false);
+                drawRect(0, 0, width, BASE_ICON_HEIGHT, faded(
+                        LostTalesColors.withAlpha(LostTalesColors.PLUM_BLACK, 0xCC), alpha));
+                drawRect(0, 0, width, 1, faded(
+                        LostTalesColors.withAlpha(LostTalesColors.ROSE_BEIGE, 0xDD), alpha));
+                drawRect(0, BASE_ICON_HEIGHT - 1, width, BASE_ICON_HEIGHT, faded(
+                        LostTalesColors.withAlpha(LostTalesColors.PLUM_BLACK, 0xDD), alpha));
+                drawRect(0, 0, 1, BASE_ICON_HEIGHT, faded(
+                        LostTalesColors.withAlpha(LostTalesColors.ROSE_GRAY, 0xDD), alpha));
+                drawRect(width - 1, 0, width, BASE_ICON_HEIGHT, faded(
+                        LostTalesColors.withAlpha(LostTalesColors.PLUM_BLACK, 0xDD), alpha));
+                GL11.glEnable(GL11.GL_TEXTURE_2D);
+                GL11.glColor4f(1.0F, 1.0F, 1.0F, 1.0F);
+                font.drawStringWithShadow(label, FALLBACK_HORIZONTAL_PADDING,
+                        (BASE_ICON_HEIGHT - font.FONT_HEIGHT) / 2,
+                        faded(LostTalesColors.IVORY, alpha));
+            } finally {
+                GL11.glPopMatrix();
+            }
+        } finally {
+            GL11.glPopMatrix();
+            GL11.glPopAttrib();
+        }
+        return (int) Math.ceil(width * scale);
+    }
+
+    // Never below the font's alpha threshold, since anything under it draws fully opaque.
+    private static int faded(int color, float alpha) {
+        int scaled = Math.round((color >>> 24) * Math.max(0.0F, Math.min(1.0F, alpha)));
+        return (Math.max(4, scaled) << 24) | (color & 0xFFFFFF);
+    }
+
+    private static void drawRect(int left, int top, int right, int bottom, int color) {
+        float alpha = (float) (color >> 24 & 255) / 255.0F;
+        float red = (float) (color >> 16 & 255) / 255.0F;
+        float green = (float) (color >> 8 & 255) / 255.0F;
+        float blue = (float) (color & 255) / 255.0F;
+
+        GL11.glDisable(GL11.GL_TEXTURE_2D);
+        GL11.glEnable(GL11.GL_BLEND);
+        OpenGlHelper.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA, 1, 0);
+        GL11.glColor4f(red, green, blue, alpha);
+
+        Tessellator tessellator = Tessellator.instance;
+        tessellator.startDrawingQuads();
+        tessellator.addVertex(left, bottom, 0.0D);
+        tessellator.addVertex(right, bottom, 0.0D);
+        tessellator.addVertex(right, top, 0.0D);
+        tessellator.addVertex(left, top, 0.0D);
+        tessellator.draw();
+    }
+}

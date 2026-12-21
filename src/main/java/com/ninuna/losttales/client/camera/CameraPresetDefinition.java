@@ -1,0 +1,37 @@
+package com.ninuna.losttales.client.camera;
+
+public final class CameraPresetDefinition {
+    public static final int CURRENT_DATA_VERSION = 1;
+
+    private final String id;
+    private final String name;
+    private final CameraPreset preset;
+
+    public CameraPresetDefinition(
+            int dataVersion, String id, String name, CameraPreset preset) {
+        if (dataVersion != CURRENT_DATA_VERSION) {
+            throw new IllegalArgumentException(
+                    "unsupported camera preset data version " + dataVersion);
+        }
+        if (id == null || id.length() == 0
+                || name == null || name.length() == 0 || preset == null) {
+            throw new IllegalArgumentException(
+                    "id, name, and preset are required");
+        }
+        this.id = id;
+        this.name = name;
+        this.preset = preset;
+    }
+
+    public String getId() {
+        return id;
+    }
+
+    public String getName() {
+        return name;
+    }
+
+    public CameraPreset getPreset() {
+        return preset;
+    }
+}

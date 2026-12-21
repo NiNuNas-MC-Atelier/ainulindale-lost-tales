@@ -1,0 +1,8 @@
+{
+  "id": "losttales:bolg",
+  "name": "Bolg",
+  "race": "losttales:orc",
+  "body_type": "losttales:neutral",
+  "skin": "losttales:orc_2",
+  "faction": "lotr:gundabad"
+}

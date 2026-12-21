@@ -1,0 +1,8 @@
+{
+  "id": "losttales:meargold",
+  "name": "Meargold",
+  "race": "losttales:human",
+  "body_type": "losttales:masculine",
+  "skin": "losttales:human_rohan_masculine_2",
+  "faction": "lotr:rohan"
+}

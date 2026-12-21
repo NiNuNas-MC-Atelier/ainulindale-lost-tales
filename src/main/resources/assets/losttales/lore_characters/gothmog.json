@@ -1,0 +1,8 @@
+{
+  "id": "losttales:gothmog",
+  "name": "Gothmog",
+  "race": "losttales:orc",
+  "body_type": "losttales:neutral",
+  "skin": "losttales:orc_5",
+  "faction": "lotr:mordor"
+}

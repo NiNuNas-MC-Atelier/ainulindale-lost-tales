@@ -1,0 +1,8 @@
+{
+  "id": "losttales:nizar",
+  "name": "Nizar, Slave Master",
+  "race": "losttales:human",
+  "body_type": "losttales:masculine",
+  "skin": "losttales:human_haradrim_masculine_3",
+  "faction": "lotr:near_harad"
+}

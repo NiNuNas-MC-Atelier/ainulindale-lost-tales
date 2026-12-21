@@ -1,0 +1,8 @@
+{
+  "id": "losttales:legolas",
+  "name": "Legolas",
+  "race": "losttales:elf",
+  "body_type": "losttales:masculine",
+  "skin": "losttales:elf_wood_masculine_0",
+  "faction": "lotr:wood_elf"
+}

@@ -1,0 +1,68 @@
+{
+  "id": "losttales:path/survivalist/night_watch",
+  "repeatable": false,
+  "restartable": true,
+  "startMode": "item",
+  "prerequisites": {
+    "completed": "losttales:path/survivalist/under_open_sky"
+  },
+  "stages": [
+    {
+      "id": "10",
+      "objectives": [
+        {
+          "id": "craft_bow",
+          "type": "craft",
+          "optional": false,
+          "params": {
+            "item": "minecraft:bow",
+            "count": "1"
+          }
+        },
+        {
+          "id": "gather_arrows",
+          "type": "gather",
+          "optional": false,
+          "params": {
+            "item": "minecraft:arrow",
+            "count": "8"
+          }
+        }
+      ]
+    },
+    {
+      "id": "20",
+      "objectives": [
+        {
+          "id": "defend_camp",
+          "type": "kill",
+          "optional": false,
+          "params": {
+            "group": "hostile",
+            "count": "3",
+            "radius": "64"
+          }
+        }
+      ]
+    },
+    {
+      "id": "30",
+      "objectives": [
+        {
+          "id": "gather_bones",
+          "type": "gather",
+          "optional": false,
+          "params": {
+            "item": "minecraft:bone",
+            "count": "2"
+          }
+        }
+      ]
+    }
+  ],
+  "rewards": {
+    "experience": "50",
+    "items": "minecraft:leather_chestplate*1,minecraft:arrow*12",
+    "starter": "losttales:path/survivalist/keeper_of_the_trail"
+  }
+}

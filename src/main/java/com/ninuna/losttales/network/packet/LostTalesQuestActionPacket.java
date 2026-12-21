@@ -1,0 +1,177 @@
+package com.ninuna.losttales.network.packet;
+
+import com.ninuna.losttales.network.server.LostTalesRequestRateLimiter;
+import com.ninuna.losttales.network.server.LostTalesServerPacketDispatcher;
+import com.ninuna.losttales.network.server.LostTalesServerTaskQueue;
+import com.ninuna.losttales.quest.LostTalesQuestIds;
+import com.ninuna.losttales.quest.LostTalesQuestRewardHelper;
+import com.ninuna.losttales.quest.LostTalesQuestRewards;
+import com.ninuna.losttales.quest.LostTalesQuestManager;
+import com.ninuna.losttales.quest.QuestStartGate;
+import com.ninuna.losttales.quest.QuestStartProof;
+import cpw.mods.fml.common.network.simpleimpl.IMessage;
+import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
+import cpw.mods.fml.common.network.simpleimpl.MessageContext;
+import io.netty.buffer.ByteBuf;
+import net.minecraft.entity.player.EntityPlayerMP;
+
+import java.util.Locale;
+
+public class LostTalesQuestActionPacket implements IMessage {
+    public static final String ACTION_TRACK = "track";
+    public static final String ACTION_UNTRACK = "untrack";
+    public static final String ACTION_ABANDON = "abandon";
+    // The server looks the quest up in LOTR's own lists, so a forged id clears nothing.
+    public static final String ACTION_CLEAR = "clear";
+    public static final String ACTION_ACCEPT = "accept";
+    public static final String ACTION_HAND_IN = "hand_in";
+    public static final String ACTION_CHOOSE = "choose";
+    public static final String ACTION_COLLECT = "collect";
+    public static final int MAX_CHOICE = LostTalesQuestRewards.MAX_PICKS - 1;
+
+    private String action = "";
+    private String questId = "";
+    private int choice = -1;
+    private boolean malformed;
+
+    public LostTalesQuestActionPacket() {}
+
+    public LostTalesQuestActionPacket(String action, String questId) {
+        this(action, questId, -1);
+    }
+
+    public LostTalesQuestActionPacket(String action, String questId, int choice) {
+        this.action = action == null ? "" : action;
+        this.questId = questId == null ? "" : questId;
+        this.choice = choice < 0 || choice > MAX_CHOICE ? -1 : choice;
+    }
+
+    @Override
+    public void fromBytes(ByteBuf buffer) {
+        try {
+            this.action = normalizeAction(LostTalesPacketCodec.readUtf8String(
+                    buffer, LostTalesPacketCodec.MAX_ACTION_BYTES));
+            this.questId = normalizeIdentifier(LostTalesPacketCodec.readUtf8String(
+                    buffer, LostTalesQuestIds.MAX_BYTES));
+            this.choice = buffer.readByte();
+            LostTalesPacketCodec.requireFinished(buffer);
+            if (!isKnownAction(this.action) || !hasValidIdentifierUsage(this.action, this.questId)
+                    || this.choice < -1 || this.choice > MAX_CHOICE) {
+                throw new LostTalesPacketCodec.DecodeException("invalid quest action request");
+            }
+        } catch (RuntimeException exception) {
+            this.malformed = true;
+            LostTalesPacketCodec.discardRemaining(buffer);
+        }
+    }
+
+    public boolean isMalformed() {
+        return this.malformed;
+    }
+
+    public String getAction() {
+        return this.action;
+    }
+
+    public String getQuestId() {
+        return this.questId;
+    }
+
+    public int getChoice() {
+        return this.choice;
+    }
+
+    @Override
+    public void toBytes(ByteBuf buffer) {
+        LostTalesPacketCodec.writeUtf8String(
+                buffer, this.action == null ? "" : this.action,
+                LostTalesPacketCodec.MAX_ACTION_BYTES);
+        LostTalesPacketCodec.writeUtf8String(
+                buffer, this.questId == null ? "" : this.questId,
+                LostTalesQuestIds.MAX_BYTES);
+        buffer.writeByte(this.choice);
+    }
+
+    private static String normalizeAction(String action) {
+        return action == null ? "" : action.trim().toLowerCase(Locale.ENGLISH);
+    }
+
+    private static String normalizeIdentifier(String identifier) {
+        return identifier == null ? "" : identifier.trim();
+    }
+
+    private static boolean isKnownAction(String action) {
+        return ACTION_TRACK.equals(action) || ACTION_UNTRACK.equals(action)
+                || ACTION_ABANDON.equals(action)
+                || ACTION_CLEAR.equals(action)
+                || ACTION_ACCEPT.equals(action)
+                || ACTION_HAND_IN.equals(action)
+                || ACTION_CHOOSE.equals(action)
+                || ACTION_COLLECT.equals(action);
+    }
+
+    private static boolean hasValidIdentifierUsage(String action, String identifier) {
+        if (ACTION_TRACK.equals(action) || ACTION_ABANDON.equals(action)
+                || ACTION_CLEAR.equals(action)
+                || ACTION_ACCEPT.equals(action)
+                || ACTION_HAND_IN.equals(action)
+                || ACTION_CHOOSE.equals(action)
+                || ACTION_COLLECT.equals(action)) {
+            return identifier.length() > 0;
+        }
+        return true;
+    }
+
+    private static void execute(EntityPlayerMP player, String action, String questId,
+                                int choice) {
+        if (ACTION_TRACK.equals(action)) {
+            LostTalesQuestManager.trackQuest(player, questId);
+        } else if (ACTION_UNTRACK.equals(action)) {
+            if (questId.length() > 0) {
+                LostTalesQuestManager.untrackQuest(player, questId);
+            } else {
+                LostTalesQuestManager.untrackQuest(player);
+            }
+        } else if (ACTION_ABANDON.equals(action)) {
+            LostTalesQuestManager.abandonOwnQuest(player, questId);
+        } else if (ACTION_CLEAR.equals(action)) {
+            LostTalesQuestManager.clearFinishedQuest(player, questId);
+        } else if (ACTION_ACCEPT.equals(action)) {
+            QuestStartGate.start(player, questId,
+                    QuestStartProof.conversation());
+        } else if (ACTION_HAND_IN.equals(action)) {
+            LostTalesQuestManager.handInFromConversation(player, questId, choice);
+        } else if (ACTION_CHOOSE.equals(action)) {
+            LostTalesQuestManager.choose(player, questId, choice);
+        } else if (ACTION_COLLECT.equals(action)) {
+            LostTalesQuestRewardHelper.collect(player, questId);
+        }
+    }
+
+    public static class Handler implements IMessageHandler<LostTalesQuestActionPacket, IMessage> {
+        @Override
+        public IMessage onMessage(final LostTalesQuestActionPacket message, MessageContext context) {
+            EntityPlayerMP player = LostTalesServerPacketDispatcher.getPlayer(context);
+            if (player == null || message == null) {
+                return null;
+            }
+
+            final String action = message.getAction();
+            final String questId = message.getQuestId();
+            final int choice = message.getChoice();
+            LostTalesServerPacketDispatcher.submit(
+                    player,
+                    LostTalesRequestRateLimiter.RequestType.QUEST_ACTION,
+                    message.isMalformed(),
+                    "LostTalesQuestActionPacket",
+                    new LostTalesServerTaskQueue.PlayerTask() {
+                        @Override
+                        public void run(EntityPlayerMP livePlayer) {
+                            execute(livePlayer, action, questId, choice);
+                        }
+                    }
+            );
+            return null;
+        }
+    }
+}

@@ -1,0 +1,54 @@
+{
+  "id": "losttales:path/survivalist/stone_and_shelter",
+  "repeatable": false,
+  "restartable": true,
+  "startMode": "item",
+  "prerequisites": {
+    "completed": "losttales:path/survivalist/first_sparks"
+  },
+  "stages": [
+    {
+      "id": "10",
+      "objectives": [
+        {
+          "id": "gather_cobblestone",
+          "type": "gather",
+          "optional": false,
+          "params": {
+            "item": "minecraft:cobblestone",
+            "count": "16"
+          }
+        }
+      ]
+    },
+    {
+      "id": "20",
+      "objectives": [
+        {
+          "id": "craft_furnace",
+          "type": "craft",
+          "optional": false,
+          "params": {
+            "item": "minecraft:furnace",
+            "count": "1"
+          }
+        },
+        {
+          "id": "craft_chest",
+          "type": "craft",
+          "optional": false,
+          "params": {
+            "item": "minecraft:chest",
+            "count": "1"
+          }
+        }
+      ]
+    }
+  ],
+  "rewards": {
+    "experience": "25",
+    "items": "minecraft:coal*6,minecraft:bread*1",
+    "skills": "losttales:mining*30",
+    "starter": "losttales:path/survivalist/food_for_the_road"
+  }
+}

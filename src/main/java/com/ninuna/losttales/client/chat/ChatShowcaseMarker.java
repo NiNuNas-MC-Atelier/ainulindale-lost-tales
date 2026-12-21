@@ -1,0 +1,95 @@
+package com.ninuna.losttales.client.chat;
+
+import com.ninuna.losttales.chat.ChatColorMarkers;
+import com.ninuna.losttales.chat.share.ChatShareKind;
+import com.ninuna.losttales.gui.style.LostTalesColors;
+import net.minecraft.event.ClickEvent;
+import net.minecraft.util.ChatComponentText;
+import net.minecraft.util.ChatStyle;
+import net.minecraft.util.EnumChatFormatting;
+import net.minecraft.util.IChatComponent;
+
+final class ChatShowcaseMarker {
+    private static final String PREFIX = "losttales-chat-share:";
+    private static final String PLACEHOLDER = "  ";
+
+    private ChatShowcaseMarker() {}
+
+    static ChatComponentText createIcon(ChatShareKind kind, int showcaseId) {
+        ChatComponentText marker = new ChatComponentText(PLACEHOLDER);
+        ChatStyle style = marker.getChatStyle()
+                .setColor(EnumChatFormatting.WHITE);
+        style.setBold(Boolean.TRUE);
+        style.setChatClickEvent(new ClickEvent(
+                ClickEvent.Action.SUGGEST_COMMAND,
+                encode(kind, showcaseId, true,
+                        LostTalesColors.rgb(LostTalesColors.IVORY))));
+        marker.setChatStyle(style);
+        return marker;
+    }
+
+    static ChatComponentText createText(ChatShareKind kind, int showcaseId,
+                                        String text,
+                                        EnumChatFormatting nearest,
+                                        int rgb) {
+        ChatComponentText marker = new ChatComponentText(
+                text == null ? "" : text);
+        ChatStyle style = marker.getChatStyle().setColor(nearest);
+        style.setChatClickEvent(new ClickEvent(
+                ClickEvent.Action.SUGGEST_COMMAND,
+                encode(kind, showcaseId, false, rgb)));
+        marker.setChatStyle(style);
+        return marker;
+    }
+
+    private static String encode(ChatShareKind kind, int showcaseId,
+                                 boolean icon, int rgb) {
+        return PREFIX + kind.getCode() + ':' + showcaseId + ':'
+                + (icon ? 'i' : 't') + ':' + ChatColorMarkers.hex(rgb);
+    }
+
+    static Data decode(IChatComponent component) {
+        if (component == null || component.getChatStyle() == null) {
+            return null;
+        }
+        ClickEvent event = component.getChatStyle().getChatClickEvent();
+        String value = event == null ? null : event.getValue();
+        if (event == null || event.getAction()
+                != ClickEvent.Action.SUGGEST_COMMAND
+                || value == null || !value.startsWith(PREFIX)) {
+            return null;
+        }
+        String[] fields = value.substring(PREFIX.length()).split(":", -1);
+        if (fields.length != 4 || fields[0].length() != 1
+                || fields[3].length() != 6
+                || (!"i".equals(fields[2]) && !"t".equals(fields[2]))) {
+            return null;
+        }
+        ChatShareKind kind = ChatShareKind.fromCode(fields[0].charAt(0));
+        if (kind == null) {
+            return null;
+        }
+        try {
+            return new Data(kind, Integer.parseInt(fields[1]),
+                    "i".equals(fields[2]),
+                    Integer.parseInt(fields[3], 16) & 0xFFFFFF);
+        } catch (NumberFormatException ignored) {
+            return null;
+        }
+    }
+
+    static final class Data {
+        final ChatShareKind kind;
+        final int showcaseId;
+        final boolean icon;
+        final int textColor;
+
+        private Data(ChatShareKind kind, int showcaseId, boolean icon,
+                     int textColor) {
+            this.kind = kind;
+            this.showcaseId = showcaseId;
+            this.icon = icon;
+            this.textColor = textColor;
+        }
+    }
+}

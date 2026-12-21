@@ -1,0 +1,7 @@
+{
+  "map.popup.open": {
+    "duration": 220,
+    "curve": "ease_out",
+    "params": { "travel": 14, "start_scale": 0.985 }
+  }
+}

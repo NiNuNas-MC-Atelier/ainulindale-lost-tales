@@ -1,0 +1,8 @@
+{
+  "id": "losttales:goblin_king",
+  "name": "Goblin King",
+  "race": "losttales:orc",
+  "body_type": "losttales:neutral",
+  "skin": "losttales:orc_4",
+  "faction": "lotr:gundabad"
+}

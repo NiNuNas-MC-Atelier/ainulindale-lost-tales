@@ -1,0 +1,404 @@
+package com.ninuna.losttales.client.gui.controlbar;
+
+import com.ninuna.losttales.client.gui.animation.LostTalesControlBarAnimation;
+import com.ninuna.losttales.client.gui.animation.LostTalesGuiOrigin;
+import com.ninuna.losttales.client.input.LostTalesInputBinding.Type;
+import com.ninuna.losttales.client.input.LostTalesInputIconRenderer;
+import com.ninuna.losttales.client.window.WindowBar;
+import com.ninuna.losttales.client.window.WindowPlacement;
+import com.ninuna.losttales.client.window.WindowStyle;
+import com.ninuna.losttales.gui.style.LostTalesColors;
+import com.ninuna.losttales.gui.style.LostTalesUiFramedButton;
+import com.ninuna.losttales.gui.style.LostTalesUiInk;
+import com.ninuna.losttales.gui.style.LostTalesUiRules;
+import cpw.mods.fml.relauncher.Side;
+import cpw.mods.fml.relauncher.SideOnly;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.FontRenderer;
+import net.minecraft.client.settings.KeyBinding;
+import org.lwjgl.opengl.GL11;
+
+@SideOnly(Side.CLIENT)
+public final class LostTalesControlBar {
+    public static final int HEIGHT = WindowPlacement.BAR_STRIP_HEIGHT;
+    public static final int OUTER_PADDING = WindowStyle.EDGE_GAP;
+    public static final int INPUT_TEXT_GAP = 3;
+    public static final int CONTROL_GAP = 10;
+
+    private static final int STATUS_GAP = 20;
+    private static final float INPUT_SCALE = 1.0F;
+
+    private LostTalesControlBar() {}
+
+    public static boolean render(
+            Object screen, Minecraft minecraft, FontRenderer font,
+            int screenWidth, int screenHeight, List<Hint> hints,
+            int leftGroupSize, int centerReserved,
+            List<String> statusCandidates) {
+        if (screen == null || minecraft == null || font == null
+                || screenWidth <= 0 || screenHeight <= 0) {
+            return false;
+        }
+        List<Hint> safeHints = hints == null
+                ? Collections.<Hint>emptyList() : hints;
+        List<String> safeStatuses = statusCandidates == null
+                ? Collections.<String>emptyList() : statusCandidates;
+        int[] statusWidths = new int[safeStatuses.size()];
+        for (int index = 0; index < safeStatuses.size(); index++) {
+            String status = safeStatuses.get(index);
+            statusWidths[index] = status == null
+                    ? 0 : font.getStringWidth(status);
+        }
+        Layout layout = calculateLayout(screenWidth, safeHints,
+                leftGroupSize, centerReserved, statusWidths);
+        float offset = LostTalesControlBarAnimation.shiftY(screen);
+        beginRender(screen);
+        try {
+            int top = Math.max(0, screenHeight - HEIGHT);
+            int fillTop = top;
+            int fillBottom = screenHeight
+                    + (int)Math.ceil(Math.max(0.0F, -offset)) + 1;
+            LostTalesUiInk.fillRect(0, fillTop + 1, screenWidth, fillBottom,
+                    WindowStyle.stripArgb(WindowStyle.opacity(minecraft)));
+            LostTalesUiRules.drawRule(0, screenWidth, top, top + 1, 255);
+            LostTalesUiInk.beginContent();
+            drawHints(minecraft, font, screenWidth, top, safeHints,
+                    Math.min(Math.max(0, leftGroupSize), safeHints.size()),
+                    layout);
+            drawStatus(font, screenWidth, top, safeStatuses, layout);
+        } finally {
+            endRender();
+        }
+        return true;
+    }
+
+    public static Layout calculateLayout(
+            int screenWidth, List<Hint> hints, int leftGroupSize,
+            int centerReserved, int[] statusWidths) {
+        if (hints == null || hints.isEmpty()) {
+            return new Layout(0, 0, false, -1, 0);
+        }
+        int split = Math.min(Math.max(0, leftGroupSize), hints.size());
+        int leftRoom;
+        int rightRoom;
+        if (split == hints.size()) {
+            leftRoom = Math.max(0, screenWidth - OUTER_PADDING * 2
+                    - Math.max(0, centerReserved));
+            rightRoom = 0;
+        } else {
+            int band = Math.max(0,
+                    (screenWidth - Math.max(0, centerReserved)) / 2
+                            - OUTER_PADDING);
+            leftRoom = band;
+            rightRoom = band;
+        }
+        Layout labelled = fitBothEnds(
+                hints, split, true, leftRoom, rightRoom, statusWidths);
+        return labelled.visibleHints() > 0
+                ? labelled : fitBothEnds(
+                        hints, split, false, leftRoom, rightRoom,
+                        statusWidths);
+    }
+
+    private static Layout fitBothEnds(
+            List<Hint> hints, int split, boolean withLabels,
+            int leftRoom, int rightRoom, int[] statusWidths) {
+        int left = fit(hints, 0, split, withLabels, leftRoom);
+        int right = fit(hints, split, hints.size() - split,
+                withLabels, rightRoom);
+        int spare = rightRoom
+                - groupWidth(hints, split, right, withLabels)
+                - (right > 0 ? STATUS_GAP : 0);
+        int statusIndex = -1;
+        int statusWidth = 0;
+        if (statusWidths != null) {
+            for (int candidate = 0; candidate < statusWidths.length;
+                 candidate++) {
+                if (statusWidths[candidate] > 0
+                        && statusWidths[candidate] <= spare) {
+                    statusIndex = candidate;
+                    statusWidth = statusWidths[candidate];
+                    break;
+                }
+            }
+        }
+        return new Layout(left, right, withLabels && left + right > 0,
+                statusIndex, statusWidth);
+    }
+
+    private static int fit(List<Hint> hints, int from, int count,
+                           boolean labels, int room) {
+        for (int taken = count; taken > 0; taken--) {
+            if (groupWidth(hints, from, taken, labels) <= room) {
+                return taken;
+            }
+        }
+        return 0;
+    }
+
+    private static int groupWidth(List<Hint> hints, int from, int count,
+                                  boolean labels) {
+        int width = 0;
+        for (int index = 0; index < count; index++) {
+            if (index > 0) {
+                width += CONTROL_GAP;
+            }
+            width += hints.get(from + index).width(labels);
+        }
+        return width;
+    }
+
+    private static void drawHints(
+            Minecraft minecraft, FontRenderer font, int screenWidth,
+            int top, List<Hint> hints, int split, Layout layout) {
+        int inputY = WindowBar.buttonTop(top) + LostTalesUiInk.centredStart(
+                LostTalesUiFramedButton.HEIGHT,
+                LostTalesInputIconRenderer.BASE_ICON_HEIGHT);
+        int x = OUTER_PADDING;
+        for (int index = 0; index < layout.leftHints; index++) {
+            if (index > 0) {
+                x += CONTROL_GAP;
+            }
+            x = hints.get(index).draw(
+                    minecraft, font, x, inputY, layout.showLabels);
+        }
+        int width = groupWidth(
+                hints, split, layout.rightHints, layout.showLabels);
+        x = Math.max(OUTER_PADDING, screenWidth - OUTER_PADDING
+                - layout.statusWidth() - width);
+        for (int index = 0; index < layout.rightHints; index++) {
+            if (index > 0) {
+                x += CONTROL_GAP;
+            }
+            x = hints.get(split + index).draw(
+                    minecraft, font, x, inputY, layout.showLabels);
+        }
+    }
+
+    private static void drawStatus(
+            FontRenderer font, int screenWidth, int top,
+            List<String> statuses, Layout layout) {
+        if (!layout.showStatus || layout.statusIndex >= statuses.size()) {
+            return;
+        }
+        String status = statuses.get(layout.statusIndex);
+        int statusX = screenWidth - OUTER_PADDING
+                - font.getStringWidth(status);
+        LostTalesUiInk.drawText(font, status, statusX,
+                WindowBar.textTop(top),
+                LostTalesColors.rgb(LostTalesColors.SAND), 255);
+        int ruleX = statusX - STATUS_GAP / 2;
+        WindowStyle.drawDivider(ruleX, WindowBar.glyphTop(top),
+                WindowStyle.LINE_HEIGHT, WindowStyle.DIVIDER_ALPHA);
+    }
+
+    private static void beginRender(Object screen) {
+        GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT
+                | GL11.GL_CURRENT_BIT | GL11.GL_TEXTURE_BIT);
+        GL11.glPushMatrix();
+        LostTalesGuiOrigin.load();
+        LostTalesControlBarAnimation.place(screen);
+    }
+
+    private static void endRender() {
+        GL11.glPopMatrix();
+        GL11.glPopAttrib();
+    }
+
+    public static final class Hint {
+        private final List<Part> parts;
+        private final String label;
+        private final int labelWidth;
+
+        private Hint(List<Part> parts, String label, int labelWidth) {
+            this.parts = parts == null
+                    ? Collections.<Part>emptyList() : parts;
+            this.label = label == null ? "" : label;
+            this.labelWidth = Math.max(0, labelWidth);
+        }
+
+        public static Hint key(Minecraft minecraft, FontRenderer font,
+                               int keyCode, String label) {
+            return input(minecraft, font, Type.KEYBOARD,
+                    keyCode, label);
+        }
+
+        public static Hint wheel(Minecraft minecraft, FontRenderer font,
+                                 String label) {
+            return input(minecraft, font, Type.MOUSE_WHEEL, 0, label);
+        }
+
+        public static Hint binding(
+                Minecraft minecraft, FontRenderer font,
+                KeyBinding binding, String label) {
+            ArrayList<Part> parts = new ArrayList<Part>();
+            parts.add(Part.binding(minecraft, binding, 0));
+            return create(font, parts, label);
+        }
+
+        public static Hint alternative(
+                Minecraft minecraft, FontRenderer font,
+                KeyBinding binding, int keyCode, String label) {
+            ArrayList<Part> parts = new ArrayList<Part>();
+            parts.add(Part.binding(minecraft, binding, 0));
+            parts.add(Part.text(font, "/", 2));
+            parts.add(Part.input(minecraft, Type.KEYBOARD, keyCode, 2));
+            return create(font, parts, label);
+        }
+
+        private static Hint input(
+                Minecraft minecraft, FontRenderer font, Type type,
+                int keyCode, String label) {
+            ArrayList<Part> parts = new ArrayList<Part>();
+            parts.add(Part.input(minecraft, type, keyCode, 0));
+            return create(font, parts, label);
+        }
+
+        private static Hint create(
+                FontRenderer font, List<Part> parts, String label) {
+            return new Hint(parts, label,
+                    font == null || label == null
+                            ? 0 : font.getStringWidth(label));
+        }
+
+        int width(boolean withLabel) {
+            int keys = partsWidth(this.parts);
+            return keys + (withLabel && this.labelWidth > 0
+                    ? (keys > 0 ? INPUT_TEXT_GAP : 0)
+                            + this.labelWidth : 0);
+        }
+
+        int draw(Minecraft minecraft, FontRenderer font, int x, int inputY,
+                 boolean withLabel) {
+            int end = x;
+            boolean drewPart = false;
+            for (Part part : this.parts) {
+                if (drewPart) {
+                    end += part.gapBefore;
+                }
+                end = part.draw(minecraft, font, end, inputY);
+                drewPart = true;
+            }
+            if (withLabel && this.label.length() > 0) {
+                int textX = end + (end > x ? INPUT_TEXT_GAP : 0);
+                LostTalesUiInk.drawText(font, this.label, textX,
+                        labelTop(inputY), LostTalesUiInk.IVORY, 255);
+                end = textX + font.getStringWidth(this.label);
+            }
+            return end;
+        }
+
+        private static int labelTop(int inputY) {
+            return inputY + LostTalesUiInk.centredStart(
+                    LostTalesInputIconRenderer.BASE_ICON_HEIGHT,
+                    LostTalesUiInk.CAP_HEIGHT);
+        }
+
+        private static int partsWidth(List<Part> parts) {
+            int width = 0;
+            boolean visible = false;
+            if (parts != null) {
+                for (Part part : parts) {
+                    if (visible) {
+                        width += part.gapBefore;
+                    }
+                    width += part.width;
+                    visible = true;
+                }
+            }
+            return width;
+        }
+
+        private static final class Part {
+            private final Type type;
+            private final int keyCode;
+            private final KeyBinding binding;
+            private final String text;
+            private final int width;
+            private final int gapBefore;
+
+            private Part(Type type, int keyCode, KeyBinding binding,
+                         String text, int width, int gapBefore) {
+                this.type = type;
+                this.keyCode = keyCode;
+                this.binding = binding;
+                this.text = text;
+                this.width = Math.max(0, width);
+                this.gapBefore = Math.max(0, gapBefore);
+            }
+
+            private static Part input(
+                    Minecraft minecraft, Type type, int keyCode, int gap) {
+                return new Part(type, keyCode, null, null,
+                        LostTalesInputIconRenderer.measureInput(
+                                minecraft, type, keyCode, INPUT_SCALE),
+                        gap);
+            }
+
+            private static Part binding(
+                    Minecraft minecraft, KeyBinding binding, int gap) {
+                return new Part(null, 0, binding, null,
+                        LostTalesInputIconRenderer.measureKeyBinding(
+                                minecraft, binding, INPUT_SCALE),
+                        gap);
+            }
+
+            private static Part text(
+                    FontRenderer font, String text, int gap) {
+                String safe = text == null ? "" : text;
+                return new Part(null, 0, null, safe,
+                        font == null ? 0 : font.getStringWidth(safe),
+                        gap);
+            }
+
+            private int draw(
+                    Minecraft minecraft, FontRenderer font,
+                    int x, int inputY) {
+                if (this.text != null) {
+                    LostTalesUiInk.drawText(font, this.text, x,
+                            labelTop(inputY), LostTalesUiInk.IVORY, 255);
+                    return x + this.width;
+                }
+                int drawn = this.binding == null
+                        ? LostTalesInputIconRenderer.drawInput(
+                                minecraft, this.type, this.keyCode,
+                                x, inputY, INPUT_SCALE)
+                        : LostTalesInputIconRenderer.drawKeyBinding(
+                                minecraft, this.binding,
+                                x, inputY, INPUT_SCALE);
+                return x + drawn;
+            }
+        }
+    }
+
+    public static final class Layout {
+        public final int leftHints;
+        public final int rightHints;
+        public final boolean showLabels;
+        public final boolean showStatus;
+        public final int statusIndex;
+        private final int statusTextWidth;
+
+        private Layout(int leftHints, int rightHints, boolean showLabels,
+                       int statusIndex, int statusTextWidth) {
+            this.leftHints = leftHints;
+            this.rightHints = rightHints;
+            this.showLabels = showLabels;
+            this.statusIndex = statusIndex;
+            this.statusTextWidth = Math.max(0, statusTextWidth);
+            this.showStatus = statusIndex >= 0 && this.statusTextWidth > 0;
+        }
+
+        public int statusWidth() {
+            return this.statusTextWidth == 0
+                    ? 0 : this.statusTextWidth + STATUS_GAP;
+        }
+
+        public int visibleHints() {
+            return this.leftHints + this.rightHints;
+        }
+    }
+}

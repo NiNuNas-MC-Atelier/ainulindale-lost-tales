@@ -1,0 +1,8 @@
+{
+  "id": "losttales:azog",
+  "name": "Azog",
+  "race": "losttales:orc",
+  "body_type": "losttales:neutral",
+  "skin": "losttales:orc_0",
+  "faction": "lotr:moria_goblins"
+}

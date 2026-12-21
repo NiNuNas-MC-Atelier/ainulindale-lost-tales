@@ -1,0 +1,8 @@
+{
+  "id": "losttales:bilbo",
+  "name": "Bilbo",
+  "race": "losttales:hobbit",
+  "body_type": "losttales:masculine",
+  "skin": "losttales:hobbit_shire_masculine_1",
+  "faction": "lotr:hobbit"
+}

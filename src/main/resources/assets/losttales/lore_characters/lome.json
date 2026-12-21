@@ -1,0 +1,8 @@
+{
+  "id": "losttales:lome",
+  "name": "Lóme",
+  "race": "losttales:elf",
+  "body_type": "losttales:masculine",
+  "skin": "losttales:elf_high_masculine_6",
+  "faction": "lotr:high_elf"
+}

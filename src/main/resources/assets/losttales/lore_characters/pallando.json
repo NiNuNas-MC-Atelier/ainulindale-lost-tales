@@ -1,0 +1,8 @@
+{
+  "id": "losttales:pallando",
+  "name": "Pallando",
+  "race": "losttales:human",
+  "body_type": "losttales:masculine",
+  "skin": "losttales:human_bree_masculine_5",
+  "faction": "lotr:dorwinion"
+}

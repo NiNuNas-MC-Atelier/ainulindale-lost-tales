@@ -1,0 +1,8 @@
+{
+  "id": "losttales:master_of_lake_town",
+  "name": "Master of Lake-Town",
+  "race": "losttales:human",
+  "body_type": "losttales:masculine",
+  "skin": "losttales:human_dale_masculine_0",
+  "faction": "lotr:dale"
+}

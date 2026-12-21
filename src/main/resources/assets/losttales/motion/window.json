@@ -1,0 +1,83 @@
+{
+  "window.bar.appear": {
+    "duration": 0,
+    "curve": "ease_in_out",
+    "params": { "distance": 13, "swing": 1.25, "swings": 2.5 }
+  },
+  "window.sub.open": {
+    "duration": 140,
+    "curve": "settle"
+  },
+  "window.tab.move": {
+    "duration": 180,
+    "curve": "ease_out"
+  },
+  "window.tab.controls": {
+    "duration": 240,
+    "curve": "ease_in_out"
+  },
+  "window.tab.lift": {
+    "duration": 50,
+    "curve": "linear"
+  },
+  "window.tab.glow": {
+    "duration": 450,
+    "curve": "linear"
+  },
+  "window.tab.marquee": {
+    "duration": 500,
+    "curve": "linear",
+    "params": { "speed": 20, "pause": 800 }
+  },
+  "window.snap.assist": {
+    "duration": 180,
+    "curve": "ease_in_out"
+  },
+  "window.snap.preview": {
+    "duration": 180,
+    "curve": "ease_in_out"
+  },
+  "window.search.clear": {
+    "duration": 180,
+    "curve": "ease_in_out"
+  },
+  "window.fill": {
+    "duration": 180,
+    "curve": "ease_in_out"
+  },
+  "window.appear": {
+    "duration": 150,
+    "curve": "ease_out"
+  },
+  "window.icon.flip": {
+    "duration": 180,
+    "curve": "ease_in_out"
+  },
+  "window.scroll": {
+    "follow": 0.06
+  },
+  "window.hover.fade": {
+    "follow": 0.05
+  },
+  "window.stack.fade": {
+    "follow": 0.12
+  },
+  "window.marquee.return": {
+    "follow": 0.1
+  },
+  "window.notice": {
+    "duration": 100,
+    "curve": "ease_out",
+    "off": { "duration": 250, "curve": "ease_in" },
+    "params": { "hold": 1600, "rise": 3 }
+  },
+  "window.answer": {
+    "duration": 100,
+    "curve": "ease_out",
+    "off": { "duration": 250, "curve": "ease_in" },
+    "params": { "hold": 3000, "rise": 3 }
+  },
+  "window.bar.grow": {
+    "follow": 0.05
+  }
+}

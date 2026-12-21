@@ -1,0 +1,8 @@
+{
+  "id": "losttales:dormolt",
+  "name": "Dormolt",
+  "race": "losttales:human",
+  "body_type": "losttales:masculine",
+  "skin": "losttales:human_hillman_masculine_0",
+  "faction": "lotr:dunland"
+}

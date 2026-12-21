@@ -1,0 +1,8 @@
+{
+  "id": "losttales:fengel",
+  "name": "Fengel",
+  "race": "losttales:human",
+  "body_type": "losttales:masculine",
+  "skin": "losttales:human_rohan_masculine_1",
+  "faction": "lotr:rohan"
+}

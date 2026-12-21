@@ -1,0 +1,8 @@
+{
+  "id": "losttales:kazorun",
+  "name": "Kazorun",
+  "race": "losttales:human",
+  "body_type": "losttales:masculine",
+  "skin": "losttales:human_easterling_masculine_1",
+  "faction": "lotr:rhudel"
+}

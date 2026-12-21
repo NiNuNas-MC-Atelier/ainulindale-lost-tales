@@ -1,0 +1,19 @@
+package com.ninuna.losttales.character.deletion;
+
+public enum CharacterDeletionMaintenanceResult {
+    SUCCESS,
+    RECONCILED,
+    NOT_FOUND,
+    STORAGE_READ_ONLY,
+    PLAYER_STATE_UNAVAILABLE,
+    SLOT_OCCUPIED,
+    NAME_TAKEN,
+    CHARACTER_ID_CONFLICT,
+    CHARACTER_ACTIVE,
+    JOURNAL_HELD,
+    PREVIOUS_GENERATION_UNAVAILABLE,
+    RETENTION_ACTIVE,
+    RETENTION_OVER,
+    NOT_COMMITTED,
+    INTERNAL_ERROR
+}

@@ -1,0 +1,87 @@
+package com.ninuna.losttales.compat.discord;
+
+import com.ninuna.losttales.chat.ChatChannel;
+import org.junit.Test;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertSame;
+
+public final class DiscordMessageLinkRewriterTest {
+
+    private static final class Known implements DiscordMessageLinkRewriter.Resolver {
+        ChatChannel askedChannel;
+        long askedId;
+
+        @Override
+        public String jumpUrl(ChatChannel channel, long messageId) {
+            this.askedChannel = channel;
+            this.askedId = messageId;
+            return messageId == 1757522000000L
+                    ? DiscordMessageLinkRewriter.jumpUrl("9", "8", "30") : "";
+        }
+
+        @Override
+        public String gameLink(String guildId, String channelId,
+                               String discordMessageId) {
+            return "30".equals(discordMessageId) && "8".equals(channelId)
+                    ? "#global/1757522000000" : "";
+        }
+    }
+
+    @Test
+    public void aKnownGameLinkBecomesABareJumpUrl() {
+        Known known = new Known();
+        assertEquals("see https://discord.com/channels/9/8/30 now",
+                DiscordMessageLinkRewriter.outbound(
+                        "see #global/1757522000000 now", known));
+        assertSame(ChatChannel.GLOBAL, known.askedChannel);
+        assertEquals(1757522000000L, known.askedId);
+        assertEquals("https://discord.com/channels/9/8/30",
+                DiscordMessageLinkRewriter.outbound(
+                        "#OOC/1757522000000", known));
+    }
+
+    @Test
+    public void anUnknownOrMalformedGameLinkIsLeftAsTyped() {
+        Known known = new Known();
+        assertEquals("#global/12 stays", DiscordMessageLinkRewriter.outbound(
+                "#global/12 stays", known));
+        assertEquals("#global alone", DiscordMessageLinkRewriter.outbound(
+                "#global alone", known));
+        assertEquals("item#3/1757522000000", DiscordMessageLinkRewriter.outbound(
+                "item#3/1757522000000", known));
+        assertEquals("#nowhere/1757522000000", DiscordMessageLinkRewriter.outbound(
+                "#nowhere/1757522000000", known));
+        assertEquals("", DiscordMessageLinkRewriter.outbound(null, known));
+        assertEquals("plain", DiscordMessageLinkRewriter.outbound("plain", null));
+    }
+
+    @Test
+    public void aKnownJumpUrlBecomesAGameLinkOnEveryDiscordHost() {
+        Known known = new Known();
+        assertEquals("look #global/1757522000000 here",
+                DiscordMessageLinkRewriter.inbound(
+                        "look https://discord.com/channels/9/8/30 here", known));
+        assertEquals("#global/1757522000000", DiscordMessageLinkRewriter.inbound(
+                "https://ptb.discord.com/channels/9/8/30", known));
+        assertEquals("#global/1757522000000", DiscordMessageLinkRewriter.inbound(
+                "https://canary.discordapp.com/channels/9/8/30", known));
+        assertEquals("#global/1757522000000", DiscordMessageLinkRewriter.inbound(
+                "http://discordapp.com/channels/9/8/30", known));
+    }
+
+    @Test
+    public void anUnknownJumpUrlStaysAUrl() {
+        Known known = new Known();
+        assertEquals("https://discord.com/channels/9/8/31",
+                DiscordMessageLinkRewriter.inbound(
+                        "https://discord.com/channels/9/8/31", known));
+        assertEquals("https://discord.com/channels/9/7/30",
+                DiscordMessageLinkRewriter.inbound(
+                        "https://discord.com/channels/9/7/30", known));
+        assertEquals("https://discord.com/channels/9/8",
+                DiscordMessageLinkRewriter.inbound(
+                        "https://discord.com/channels/9/8", known));
+        assertEquals("", DiscordMessageLinkRewriter.inbound(null, known));
+    }
+}

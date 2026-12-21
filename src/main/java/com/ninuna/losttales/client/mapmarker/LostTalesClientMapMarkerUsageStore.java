@@ -1,0 +1,136 @@
+package com.ninuna.losttales.client.mapmarker;
+
+import com.ninuna.losttales.config.LostTalesConfigFiles;
+import com.ninuna.losttales.util.LostTalesCloseables;
+import com.ninuna.losttales.util.LostTalesTextFiles;
+import java.io.BufferedReader;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.nio.charset.Charset;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashSet;
+import java.util.List;
+
+public final class LostTalesClientMapMarkerUsageStore {
+    static final String FILE_PATH = LostTalesConfigFiles.MAP_MARKERS;
+    static final int MAX_FAVORITES = 64;
+    static final int MAX_RECENT = 8;
+    private static final Charset UTF_8 = Charset.forName("UTF-8");
+    private static final String FAVORITE = "favorite";
+    private static final String RECENT = "recent";
+
+    private static File storeFile;
+    private static final LinkedHashSet<String> FAVORITE_IDS =
+            new LinkedHashSet<String>();
+    private static final ArrayList<String> RECENT_IDS = new ArrayList<String>();
+
+    private LostTalesClientMapMarkerUsageStore() {}
+
+    public static synchronized void initialize(File configDirectory) {
+        storeFile = configDirectory == null
+                ? null : new File(configDirectory, FILE_PATH);
+        FAVORITE_IDS.clear();
+        RECENT_IDS.clear();
+        load();
+    }
+
+    public static synchronized boolean isFavorite(String markerId) {
+        return markerId != null && FAVORITE_IDS.contains(markerId);
+    }
+
+    public static synchronized boolean toggleFavorite(String markerId) {
+        if (markerId == null || markerId.length() == 0) {
+            return false;
+        }
+        boolean favorite;
+        if (FAVORITE_IDS.remove(markerId)) {
+            favorite = false;
+        } else {
+            FAVORITE_IDS.add(markerId);
+            while (FAVORITE_IDS.size() > MAX_FAVORITES) {
+                FAVORITE_IDS.remove(FAVORITE_IDS.iterator().next());
+            }
+            favorite = true;
+        }
+        save();
+        return favorite;
+    }
+
+    public static synchronized void recordTravel(String markerId) {
+        if (markerId == null || markerId.length() == 0) {
+            return;
+        }
+        RECENT_IDS.remove(markerId);
+        RECENT_IDS.add(0, markerId);
+        while (RECENT_IDS.size() > MAX_RECENT) {
+            RECENT_IDS.remove(RECENT_IDS.size() - 1);
+        }
+        save();
+    }
+
+    public static synchronized List<String> getFavorites() {
+        return Collections.unmodifiableList(
+                new ArrayList<String>(FAVORITE_IDS));
+    }
+
+    public static synchronized List<String> getRecentlyTravelled() {
+        return Collections.unmodifiableList(new ArrayList<String>(RECENT_IDS));
+    }
+
+    private static void load() {
+        File file = storeFile;
+        if (file == null || !file.isFile()) {
+            return;
+        }
+        BufferedReader reader = null;
+        try {
+            reader = new BufferedReader(new InputStreamReader(
+                    new FileInputStream(file), UTF_8));
+            String line;
+            while ((line = reader.readLine()) != null) {
+                parseLine(line.trim());
+            }
+        } catch (IOException ignored) {
+            // Preferences are best effort, so starting empty is fine.
+        } finally {
+            LostTalesCloseables.closeQuietly(reader);
+        }
+    }
+
+    private static void parseLine(String line) {
+        int space = line.indexOf(' ');
+        if (space <= 0 || space == line.length() - 1) {
+            return;
+        }
+        String kind = line.substring(0, space);
+        String id = line.substring(space + 1).trim();
+        if (id.length() == 0) {
+            return;
+        }
+        if (FAVORITE.equals(kind) && FAVORITE_IDS.size() < MAX_FAVORITES) {
+            FAVORITE_IDS.add(id);
+        } else if (RECENT.equals(kind) && RECENT_IDS.size() < MAX_RECENT
+                && !RECENT_IDS.contains(id)) {
+            RECENT_IDS.add(id);
+        }
+    }
+
+    private static void save() {
+        File file = storeFile;
+        if (file == null) {
+            return;
+        }
+        List<String> lines = new ArrayList<String>(
+                FAVORITE_IDS.size() + RECENT_IDS.size());
+        for (String id : FAVORITE_IDS) {
+            lines.add(FAVORITE + " " + id);
+        }
+        for (String id : RECENT_IDS) {
+            lines.add(RECENT + " " + id);
+        }
+        LostTalesTextFiles.writeLines(file, lines);
+    }
+}

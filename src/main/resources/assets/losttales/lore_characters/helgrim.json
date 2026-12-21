@@ -1,0 +1,8 @@
+{
+  "id": "losttales:helgrim",
+  "name": "Helgrim, Purple King",
+  "race": "losttales:human",
+  "body_type": "losttales:masculine",
+  "skin": "losttales:human_dunlending_masculine_0",
+  "faction": "lotr:dunland"
+}

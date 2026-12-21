@@ -1,0 +1,8 @@
+{
+  "id": "losttales:cirion",
+  "name": "Cirion, Lord of Lebennin",
+  "race": "losttales:human",
+  "body_type": "losttales:masculine",
+  "skin": "losttales:human_gondor_masculine_3",
+  "faction": "lotr:gondor"
+}

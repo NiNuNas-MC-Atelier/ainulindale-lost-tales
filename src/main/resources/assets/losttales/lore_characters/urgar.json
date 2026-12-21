@@ -1,0 +1,8 @@
+{
+  "id": "losttales:urgar",
+  "name": "Urgar",
+  "race": "losttales:uruk",
+  "body_type": "losttales:neutral",
+  "skin": "losttales:uruk_hai_1",
+  "faction": "lotr:isengard"
+}

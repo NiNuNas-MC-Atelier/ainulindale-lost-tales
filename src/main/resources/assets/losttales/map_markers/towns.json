@@ -1,0 +1,38 @@
+{
+  "map_markers": [
+    {
+      "id": "losttales:greenway_market",
+      "relevance": "medium",
+      "icon": "shack",
+      "color": "yellow",
+      "dimension": "lotr:middle_earth",
+      "x": 180.0,
+      "z": 40.0,
+      "compassFadeInRadius": 220.0,
+      "discoveryRadius": 14.0,
+      "isDiscoverable": true,
+      "hiddenUntilDiscovered": false,
+      "requiresRegionUnlock": true,
+      "hasFastTravel": true,
+      "hasWaystone": true,
+      "waystoneStructureType": "losttales:glowstone_house"
+    },
+    {
+      "id": "losttales:south_road_hamlet",
+      "relevance": "low",
+      "icon": "shack",
+      "color": "green",
+      "dimension": "lotr:middle_earth",
+      "x": -210.0,
+      "z": 95.0,
+      "compassFadeInRadius": 240.0,
+      "discoveryRadius": 14.0,
+      "isDiscoverable": true,
+      "hiddenUntilDiscovered": false,
+      "requiresRegionUnlock": true,
+      "hasFastTravel": false,
+      "hasWaystone": true,
+      "waystoneStructureType": "losttales:glowstone_house"
+    }
+  ]
+}

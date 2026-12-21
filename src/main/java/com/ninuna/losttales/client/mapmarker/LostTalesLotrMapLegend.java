@@ -1,0 +1,424 @@
+package com.ninuna.losttales.client.mapmarker;
+
+import com.ninuna.losttales.client.motion.MotionIds;
+import com.ninuna.losttales.client.motion.Motions;
+import com.ninuna.losttales.client.window.MenuWindow;
+import com.ninuna.losttales.client.window.OptionGlyph;
+import com.ninuna.losttales.client.window.TabIcons;
+import com.ninuna.losttales.client.window.WheelStep;
+import com.ninuna.losttales.client.window.WindowLists;
+import com.ninuna.losttales.client.window.WindowStyle;
+import com.ninuna.losttales.gui.style.LostTalesUiClip;
+import com.ninuna.losttales.gui.style.LostTalesUiCutName;
+import com.ninuna.losttales.gui.style.LostTalesUiHitBox;
+import com.ninuna.losttales.gui.style.LostTalesUiInk;
+import com.ninuna.losttales.gui.style.LostTalesUiTheme;
+import cpw.mods.fml.relauncher.Side;
+import cpw.mods.fml.relauncher.SideOnly;
+import java.util.List;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.FontRenderer;
+import net.minecraft.client.gui.GuiScreen;
+import net.minecraft.client.resources.I18n;
+import org.lwjgl.opengl.GL11;
+
+@SideOnly(Side.CLIENT)
+final class LostTalesLotrMapLegend {
+    static final int GAP_ABOVE_CONTROL_BAR = 4;
+
+    private static final int OUTER_MARGIN = 6;
+    private static final int FRAME = WindowStyle.POPUP_FRAME;
+    private static final int PADDING_X = MenuWindow.PADDING_X;
+    private static final int PADDING_Y = MenuWindow.PADDING_Y;
+    private static final int MIN_ROOM = 60;
+    private static final int MIN_ROWS = 2;
+    private static final double SCROLL_SNAP_PIXELS = 0.1D;
+
+    private LostTalesLotrMapLegend() {
+    }
+
+    static final class Scroll {
+        private double target;
+        private double shown;
+        private long nanos;
+
+        void reset() {
+            this.target = 0.0D;
+            this.shown = 0.0D;
+            this.nanos = 0L;
+        }
+    }
+
+    static int getReservedHeight(LostTalesLotrMapGui gui) {
+        Layout layout = currentLayout(gui);
+        return layout.visible
+                ? layout.panelHeight + GAP_ABOVE_CONTROL_BAR : 0;
+    }
+
+    static int getAnimatedReservedHeight(LostTalesLotrMapGui gui) {
+        int target = getReservedHeight(gui);
+        if (target == 0) {
+            return 0;
+        }
+        return Math.round(target * LostTalesMapPopupAnimation.easedProgress(
+                gui.getMapLegendAnimationKey()));
+    }
+
+    static boolean render(
+            LostTalesLotrMapGui gui, int mouseX, int mouseY) {
+        Layout layout = currentLayout(gui);
+        if (!layout.visible) {
+            return false;
+        }
+        Minecraft minecraft = Minecraft.getMinecraft();
+        FontRenderer font = minecraft.fontRenderer;
+        List<LostTalesMapLegendCategory> categories =
+                LostTalesMapLegendRegistry.getCategories();
+        Scroll scroll = gui.getMapLegendScroll();
+        glide(scroll, layout);
+        int pivotX = layout.panelX + layout.panelWidth / 2;
+        int pivotY = layout.panelY + layout.panelHeight / 2;
+        int localMouseX = LostTalesMapPopupAnimation.inverseMouseX(
+                gui.getMapLegendAnimationKey(), mouseX, pivotX);
+        int localMouseY = LostTalesMapPopupAnimation.inverseMouseY(
+                gui.getMapLegendAnimationKey(), mouseY, pivotY);
+        int hovered = categoryAt(layout, scroll.shown, localMouseX,
+                localMouseY, categories.size());
+
+        beginUntranslatedRender(gui, pivotX, pivotY);
+        try {
+            GL11.glDisable(GL11.GL_DEPTH_TEST);
+            drawSurface(layout, scroll, categories, hovered);
+            drawRows(minecraft, font, layout, scroll, categories, hovered);
+            WindowLists.drawScroll(layout.boxLeft(), layout.boxTop(),
+                    layout.boxRight(), layout.boxBottom(), layout.rowsTop(),
+                    layout.rowsBottom(), scroll.shown, layout.maxScroll(),
+                    255);
+            WindowStyle.drawPopupEdges(layout.boxLeft() - FRAME,
+                    layout.boxTop() - FRAME, layout.boxRight() + FRAME,
+                    layout.boxBottom() + FRAME, 1.0F);
+        } finally {
+            endUntranslatedRender();
+        }
+        return true;
+    }
+
+    private static void drawSurface(Layout layout, Scroll scroll,
+                                    List<LostTalesMapLegendCategory> categories,
+                                    int hovered) {
+        float left = layout.boxLeft();
+        float top = layout.boxTop();
+        float right = layout.boxRight();
+        float bottom = layout.boxBottom();
+        int surfaceAlpha = WindowStyle.drawPopupSurface(left - FRAME,
+                top - FRAME, right + FRAME, bottom + FRAME, 1.0F);
+        int listTop = listTop(layout, scroll.shown);
+        for (int index = 0; index < categories.size(); index++) {
+            if (index != hovered && !LostTalesMapLegendRegistry
+                    .isCategoryEnabled(categories.get(index).getId())) {
+                continue;
+            }
+            int rowY = listTop + (index + 1) * layout.rowHeight;
+            float litTop = Math.max(layout.rowsTop(), rowY);
+            float litBottom = Math.min(layout.rowsBottom(),
+                    rowY + layout.rowHeight);
+            if (litBottom <= litTop) {
+                continue;
+            }
+            WindowStyle.recolourFlat(left, litTop, right, litBottom,
+                    surfaceAlpha, LostTalesUiTheme.primaryRgb(),
+                    LostTalesUiTheme.secondaryRgb());
+            WindowStyle.recolourRingBeside(left, right, left, litTop, right,
+                    litBottom, surfaceAlpha, LostTalesUiTheme.primaryRgb(),
+                    LostTalesUiTheme.secondaryRgb());
+        }
+    }
+
+    private static void drawRows(Minecraft minecraft, FontRenderer font,
+                                 Layout layout, Scroll scroll,
+                                 List<LostTalesMapLegendCategory> categories,
+                                 int hovered) {
+        boolean clipped = LostTalesUiClip.beginLocal(minecraft,
+                layout.boxLeft(), layout.rowsTop(), layout.boxRight(),
+                layout.rowsBottom());
+        try {
+            int listTop = listTop(layout, scroll.shown);
+            int left = layout.boxLeft() + PADDING_X;
+            int right = layout.boxRight() - PADDING_X;
+            if (listTop + layout.rowHeight > layout.rowsTop()) {
+                WindowLists.drawHeading(font, heading(), left, left, right,
+                        listTop, layout.rowHeight, false, 255);
+            }
+            int labelLeft = left + TabIcons.SLOT + TabIcons.GAP;
+            for (int index = 0; index < categories.size(); index++) {
+                int rowY = listTop + (index + 1) * layout.rowHeight;
+                if (rowY >= layout.rowsBottom()) {
+                    break;
+                }
+                if (rowY + layout.rowHeight <= layout.rowsTop()) {
+                    continue;
+                }
+                LostTalesMapLegendCategory category = categories.get(index);
+                int labelTop = rowY + LostTalesUiInk.centredStart(
+                        layout.rowHeight, LostTalesUiInk.CAP_HEIGHT);
+                OptionGlyph glyph = LostTalesMapLegendGlyphs.of(category);
+                if (!LostTalesMapLegendRegistry.isCategoryEnabled(
+                        category.getId())) {
+                    glyph = glyph.struck();
+                }
+                glyph.draw(left + (TabIcons.SLOT - glyph.width()) / 2,
+                        labelTop + LostTalesUiInk.centredStart(
+                                LostTalesUiInk.CAP_HEIGHT, glyph.height()),
+                        0.0F, 255);
+                LostTalesUiCutName.drawText(font,
+                        I18n.format(category.getTranslationKey()), labelLeft,
+                        labelTop, right - labelLeft, LostTalesUiInk.IVORY,
+                        255, scroll, Integer.valueOf(index),
+                        index == hovered);
+            }
+        } finally {
+            LostTalesUiClip.end(clipped);
+        }
+    }
+
+    static boolean handleMouseClick(
+            LostTalesLotrMapGui gui, int mouseX, int mouseY, int button) {
+        Layout layout = currentLayout(gui);
+        if (!layout.visible) {
+            return false;
+        }
+        int pivotX = layout.panelX + layout.panelWidth / 2;
+        int pivotY = layout.panelY + layout.panelHeight / 2;
+        mouseX = LostTalesMapPopupAnimation.inverseMouseX(
+                gui.getMapLegendAnimationKey(), mouseX, pivotX);
+        mouseY = LostTalesMapPopupAnimation.inverseMouseY(
+                gui.getMapLegendAnimationKey(), mouseY, pivotY);
+        if (!layout.containsPanel(mouseX, mouseY)) {
+            return false;
+        }
+        if (button != 0) {
+            return true;
+        }
+        List<LostTalesMapLegendCategory> categories =
+                LostTalesMapLegendRegistry.getCategories();
+        int index = categoryAt(layout, gui.getMapLegendScroll().shown,
+                mouseX, mouseY, categories.size());
+        if (index >= 0) {
+            LostTalesMapLegendRegistry.toggleCategory(
+                    categories.get(index).getId());
+            gui.onMapLegendFiltersChanged();
+        }
+        return true;
+    }
+
+    static boolean isPointerOverAction(
+            LostTalesLotrMapGui gui, int mouseX, int mouseY) {
+        Layout layout = currentLayout(gui);
+        if (!layout.visible) {
+            return false;
+        }
+        int pivotX = layout.panelX + layout.panelWidth / 2;
+        int pivotY = layout.panelY + layout.panelHeight / 2;
+        mouseX = LostTalesMapPopupAnimation.inverseMouseX(
+                gui.getMapLegendAnimationKey(), mouseX, pivotX);
+        mouseY = LostTalesMapPopupAnimation.inverseMouseY(
+                gui.getMapLegendAnimationKey(), mouseY, pivotY);
+        return categoryAt(layout, gui.getMapLegendScroll().shown, mouseX,
+                mouseY, LostTalesMapLegendRegistry.getCategories().size())
+                >= 0;
+    }
+
+    static boolean handleMouseWheel(
+            LostTalesLotrMapGui gui, int mouseX, int mouseY, int wheel) {
+        Layout layout = currentLayout(gui);
+        if (wheel == 0 || !layout.visible
+                || !containsAnimatedPanel(gui, layout, mouseX, mouseY)) {
+            return false;
+        }
+        Scroll scroll = gui.getMapLegendScroll();
+        scroll.target = Math.max(0.0D, Math.min(layout.maxScroll(),
+                scroll.target - WheelStep.pixels(WheelStep.menuRows(
+                        WheelStep.lines(wheel, GuiScreen.isShiftKeyDown())),
+                        layout.rowHeight)));
+        return true;
+    }
+
+    private static Layout currentLayout(LostTalesLotrMapGui gui) {
+        if (gui == null || !gui.isMapLegendOpen()
+                || !LostTalesLotrMapLayout.hasFooterLayout(gui)) {
+            return Layout.hidden();
+        }
+        Minecraft minecraft = Minecraft.getMinecraft();
+        FontRenderer font = minecraft == null ? null : minecraft.fontRenderer;
+        List<LostTalesMapLegendCategory> categories =
+                LostTalesMapLegendRegistry.getCategories();
+        if (font == null || categories.isEmpty()) {
+            return Layout.hidden();
+        }
+        return calculateLayout(
+                gui.width, gui.height,
+                LostTalesLotrMapLayout.controlBarHeight(gui),
+                categories.size(), contentWidth(font, categories),
+                MenuWindow.rowHeight());
+    }
+
+    private static String heading() {
+        return I18n.format("gui.losttales.map.menu.show");
+    }
+
+    private static int contentWidth(FontRenderer font,
+                                    List<LostTalesMapLegendCategory> categories) {
+        int widest = PADDING_X + font.getStringWidth(heading()) + PADDING_X;
+        for (LostTalesMapLegendCategory category : categories) {
+            widest = Math.max(widest, PADDING_X + TabIcons.SLOT
+                    + TabIcons.GAP + font.getStringWidth(I18n.format(
+                            category.getTranslationKey())) + PADDING_X);
+        }
+        return widest;
+    }
+
+    private static void glide(Scroll scroll, Layout layout) {
+        double max = layout.maxScroll();
+        scroll.target = Math.max(0.0D, Math.min(max, scroll.target));
+        scroll.shown = Math.max(0.0D, Math.min(max, scroll.shown));
+        long now = System.nanoTime();
+        double elapsed = scroll.nanos == 0L ? 0.0D
+                : (now - scroll.nanos) / 1.0E9D;
+        scroll.nanos = now;
+        if (Math.abs(scroll.target - scroll.shown) <= SCROLL_SNAP_PIXELS) {
+            scroll.shown = scroll.target;
+            return;
+        }
+        scroll.shown = Motions.followTravel(MotionIds.WINDOW_SCROLL,
+                scroll.shown, scroll.target, elapsed);
+    }
+
+    private static int listTop(Layout layout, double shown) {
+        return layout.rowsTop() - (int)Math.round(shown);
+    }
+
+    static int categoryAt(Layout layout, double shown, int pointX,
+                          int pointY, int categoryCount) {
+        if (!layout.visible || !LostTalesUiHitBox.contains(pointX, pointY,
+                layout.boxLeft(), layout.rowsTop(),
+                layout.boxRight() - layout.boxLeft(),
+                layout.rowsBottom() - layout.rowsTop())) {
+            return -1;
+        }
+        int index = Math.floorDiv(pointY - listTop(layout, shown),
+                layout.rowHeight) - 1;
+        return index >= 0 && index < categoryCount ? index : -1;
+    }
+
+    static Layout calculateLayout(
+            int screenWidth, int screenHeight, int footer,
+            int categoryCount, int contentWidth, int rowHeight) {
+        int room = screenWidth - OUTER_MARGIN * 2;
+        int panelBottom = screenHeight - footer - GAP_ABOVE_CONTROL_BAR;
+        if (categoryCount <= 0 || rowHeight <= 0 || room < MIN_ROOM) {
+            return Layout.hidden();
+        }
+        int rowCount = 1 + categoryCount;
+        int fixed = FRAME * 2 + PADDING_Y * 2;
+        int shownRows = Math.min(rowCount,
+                Math.max(0, panelBottom - OUTER_MARGIN - fixed) / rowHeight);
+        if (shownRows < MIN_ROWS) {
+            return Layout.hidden();
+        }
+        int panelWidth = Math.min(room, contentWidth + FRAME * 2);
+        int panelHeight = fixed + shownRows * rowHeight;
+        return new Layout(true,
+                LostTalesUiInk.centredStart(screenWidth, panelWidth),
+                panelBottom - panelHeight, panelWidth, panelHeight,
+                rowHeight, rowCount);
+    }
+
+    private static boolean containsAnimatedPanel(
+            LostTalesLotrMapGui gui, Layout layout,
+            int mouseX, int mouseY) {
+        int pivotX = layout.panelX + layout.panelWidth / 2;
+        int pivotY = layout.panelY + layout.panelHeight / 2;
+        return layout.containsPanel(
+                LostTalesMapPopupAnimation.inverseMouseX(
+                        gui.getMapLegendAnimationKey(), mouseX, pivotX),
+                LostTalesMapPopupAnimation.inverseMouseY(
+                        gui.getMapLegendAnimationKey(), mouseY, pivotY));
+    }
+
+    private static void beginUntranslatedRender(
+            LostTalesLotrMapGui gui, int pivotX, int pivotY) {
+        GL11.glPushAttrib(GL11.GL_ENABLE_BIT
+                | GL11.GL_COLOR_BUFFER_BIT
+                | GL11.GL_CURRENT_BIT
+                | GL11.GL_TEXTURE_BIT);
+        LostTalesMapPopupAnimation.push(
+                gui.getMapLegendAnimationKey(), pivotX, pivotY);
+    }
+
+    private static void endUntranslatedRender() {
+        LostTalesMapPopupAnimation.pop();
+        GL11.glPopAttrib();
+    }
+
+    static final class Layout {
+        final boolean visible;
+        final int panelX;
+        final int panelY;
+        final int panelWidth;
+        final int panelHeight;
+        final int rowHeight;
+        final int rowCount;
+
+        private Layout(
+                boolean visible,
+                int panelX, int panelY, int panelWidth, int panelHeight,
+                int rowHeight, int rowCount) {
+            this.visible = visible;
+            this.panelX = panelX;
+            this.panelY = panelY;
+            this.panelWidth = panelWidth;
+            this.panelHeight = panelHeight;
+            this.rowHeight = rowHeight;
+            this.rowCount = rowCount;
+        }
+
+        static Layout hidden() {
+            return new Layout(false, 0, 0, 0, 0, 0, 0);
+        }
+
+        int boxLeft() {
+            return this.panelX + FRAME;
+        }
+
+        int boxTop() {
+            return this.panelY + FRAME;
+        }
+
+        int boxRight() {
+            return this.panelX + this.panelWidth - FRAME;
+        }
+
+        int boxBottom() {
+            return this.panelY + this.panelHeight - FRAME;
+        }
+
+        int rowsTop() {
+            return boxTop() + PADDING_Y;
+        }
+
+        int rowsBottom() {
+            return boxBottom() - PADDING_Y;
+        }
+
+        double maxScroll() {
+            return Math.max(0, this.rowCount * this.rowHeight
+                    - (rowsBottom() - rowsTop()));
+        }
+
+        boolean containsPanel(int pointX, int pointY) {
+            return this.visible && LostTalesUiHitBox.contains(pointX, pointY,
+                    this.panelX, this.panelY, this.panelWidth,
+                    this.panelHeight);
+        }
+    }
+}

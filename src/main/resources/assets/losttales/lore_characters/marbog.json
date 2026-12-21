@@ -1,0 +1,8 @@
+{
+  "id": "losttales:marbog",
+  "name": "Marbog",
+  "race": "losttales:orc",
+  "body_type": "losttales:neutral",
+  "skin": "losttales:orc_6",
+  "faction": "lotr:mordor"
+}

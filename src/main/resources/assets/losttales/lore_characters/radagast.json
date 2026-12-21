@@ -1,0 +1,8 @@
+{
+  "id": "losttales:radagast",
+  "name": "Radagast",
+  "race": "losttales:human",
+  "body_type": "losttales:masculine",
+  "skin": "losttales:human_bree_masculine_6",
+  "faction": "lotr:dale"
+}

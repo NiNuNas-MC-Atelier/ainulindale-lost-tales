@@ -1,0 +1,139 @@
+package com.ninuna.losttales.character.storage;
+
+import com.ninuna.losttales.character.model.CharacterRoster;
+import com.ninuna.losttales.character.model.RoleplayCharacter;
+import com.ninuna.losttales.character.validation.CharacterNames;
+import com.ninuna.losttales.storage.NbtTags;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.world.WorldSavedData;
+
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+public class CharacterWorldData extends WorldSavedData {
+
+    public static final String DATA_NAME = "losttales_characters";
+
+    private final Map<UUID, CharacterRoster> rosters = new LinkedHashMap<UUID, CharacterRoster>();
+    private final List<NBTTagCompound> quarantinedEntries = new ArrayList<NBTTagCompound>();
+    private CharacterIndex index;
+    private boolean readOnlyForNewerVersion;
+    private int unsupportedDataVersion = -1;
+    private NBTTagCompound preservedNewerData;
+
+    public CharacterWorldData(String name) {
+        super(name);
+    }
+
+    @Override
+    public void readFromNBT(NBTTagCompound compound) {
+        this.rosters.clear();
+        this.quarantinedEntries.clear();
+        this.index = null;
+        this.readOnlyForNewerVersion = false;
+        this.unsupportedDataVersion = -1;
+        this.preservedNewerData = null;
+
+        CharacterNbtCodec.ReadResult result = CharacterNbtCodec.read(compound);
+        if (result.isReadOnly()) {
+            this.readOnlyForNewerVersion = true;
+            this.unsupportedDataVersion = result.getUnsupportedVersion();
+            this.preservedNewerData = result.getOriginalDataCopy();
+            return;
+        }
+
+        this.rosters.putAll(result.getRosters());
+        this.quarantinedEntries.addAll(result.getQuarantinedEntriesCopy());
+        if (result.wasRepaired()) {
+            markDirty();
+        }
+    }
+
+    @Override
+    public void writeToNBT(NBTTagCompound compound) {
+        if (this.readOnlyForNewerVersion && this.preservedNewerData != null) {
+            NbtTags.copyContents(this.preservedNewerData, compound);
+            return;
+        }
+        CharacterNbtCodec.write(compound, this.rosters.values(), this.quarantinedEntries);
+    }
+
+    public boolean isReadOnlyForNewerVersion() {
+        return this.readOnlyForNewerVersion;
+    }
+
+    public CharacterRoster getRoster(UUID ownerId) {
+        return ownerId == null ? null : this.rosters.get(ownerId);
+    }
+
+    public CharacterRoster getOrCreateRoster(UUID ownerId) {
+        ensureWritable();
+        if (ownerId == null) {
+            throw new IllegalArgumentException("ownerId must not be null");
+        }
+
+        CharacterRoster roster = this.rosters.get(ownerId);
+        if (roster == null) {
+            roster = new CharacterRoster(ownerId);
+            this.rosters.put(ownerId, roster);
+            this.index = null;
+            markDirty();
+        }
+        return roster;
+    }
+
+    public void saveRoster(CharacterRoster roster) {
+        ensureWritable();
+        if (roster == null) {
+            throw new IllegalArgumentException("roster must not be null");
+        }
+        this.rosters.put(roster.getOwnerId(), roster);
+        this.index = null;
+        markDirty();
+    }
+
+    public Collection<CharacterRoster> getRosters() {
+        return Collections.unmodifiableCollection(this.rosters.values());
+    }
+
+    public CharacterIndex characterIndex() {
+        if (this.index == null) {
+            this.index = CharacterIndex.build(this.rosters.values());
+        }
+        return this.index;
+    }
+
+    public RoleplayCharacter findCharacter(UUID characterId) {
+        return characterIndex().find(characterId);
+    }
+
+    public boolean containsCharacter(UUID characterId) {
+        return characterIndex().contains(characterId);
+    }
+
+    public boolean isNameTaken(String name, UUID exceptCharacterId) {
+        for (CharacterRoster roster : this.rosters.values()) {
+            for (RoleplayCharacter character : roster.getCharacters()) {
+                if (!character.getCharacterId().equals(exceptCharacterId)
+                        && CharacterNames.same(name, character.getName())) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private void ensureWritable() {
+        if (this.readOnlyForNewerVersion) {
+            throw new IllegalStateException(
+                    "Character data is read-only because its format is malformed or uses unsupported version "
+                            + this.unsupportedDataVersion
+            );
+        }
+    }
+}

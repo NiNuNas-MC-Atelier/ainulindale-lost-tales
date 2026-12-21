@@ -1,0 +1,8 @@
+{
+  "id": "losttales:nazgul_02",
+  "name": "Nazgûl II",
+  "race": "losttales:human",
+  "body_type": "losttales:masculine",
+  "skin": "losttales:human_harnedor_masculine_3",
+  "faction": "lotr:near_harad"
+}

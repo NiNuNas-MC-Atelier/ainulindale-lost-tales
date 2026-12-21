@@ -1,0 +1,8 @@
+{
+  "id": "losttales:yirthi",
+  "name": "Yirthî the Easterling Emperor",
+  "race": "losttales:human",
+  "body_type": "losttales:masculine",
+  "skin": "losttales:human_easterling_masculine_4",
+  "faction": "lotr:rhudel"
+}

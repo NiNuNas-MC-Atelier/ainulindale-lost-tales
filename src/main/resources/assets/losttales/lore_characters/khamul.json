@@ -1,0 +1,8 @@
+{
+  "id": "losttales:khamul",
+  "name": "Khamûl",
+  "race": "losttales:human",
+  "body_type": "losttales:masculine",
+  "skin": "losttales:human_easterling_masculine_2",
+  "faction": "lotr:rhudel"
+}

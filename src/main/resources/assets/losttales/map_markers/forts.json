@@ -1,0 +1,21 @@
+{
+  "map_markers": [
+    {
+      "id": "losttales:watchtower_ruins",
+      "relevance": "medium",
+      "icon": "shack",
+      "color": "orange",
+      "dimension": "lotr:middle_earth",
+      "x": 300.0,
+      "z": -110.0,
+      "compassFadeInRadius": 280.0,
+      "discoveryRadius": 16.0,
+      "isDiscoverable": true,
+      "hiddenUntilDiscovered": false,
+      "requiresRegionUnlock": true,
+      "hasFastTravel": true,
+      "hasWaystone": true,
+      "waystoneStructureType": "losttales:glowstone_house"
+    }
+  ]
+}

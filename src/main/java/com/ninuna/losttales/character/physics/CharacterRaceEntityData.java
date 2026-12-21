@@ -1,0 +1,47 @@
+package com.ninuna.losttales.character.physics;
+
+import net.minecraft.entity.Entity;
+import net.minecraft.nbt.NBTTagCompound;
+
+// Each side writes its own copy. It's never taken from the client.
+public final class CharacterRaceEntityData {
+
+    private static final String TAG_RACE = "LostTalesActiveRace";
+    private static final String TAG_STANDING_EYE_HEIGHT = "LostTalesEyeHeight";
+    private static final String TAG_SNEAKING_EYE_HEIGHT = "LostTalesSneakingEyeHeight";
+
+    private CharacterRaceEntityData() {}
+
+    public static void write(
+            Entity entity, CharacterRaceDimensions dimensions) {
+        if (entity == null || dimensions == null) {
+            return;
+        }
+        NBTTagCompound data = entity.getEntityData();
+        data.setString(TAG_RACE, dimensions.getRaceId());
+        data.setFloat(TAG_STANDING_EYE_HEIGHT,
+                dimensions.getStandingEyeHeight());
+        data.setFloat(TAG_SNEAKING_EYE_HEIGHT,
+                dimensions.getSneakingEyeHeight());
+    }
+
+    public static String getRaceId(Entity entity) {
+        return entity == null ? "" : entity.getEntityData().getString(TAG_RACE);
+    }
+
+    public static float getStandingEyeHeight(Entity entity, float fallback) {
+        if (entity == null || getRaceId(entity).length() == 0) {
+            return fallback;
+        }
+        float value = entity.getEntityData().getFloat(TAG_STANDING_EYE_HEIGHT);
+        return value > 0.0F ? value : fallback;
+    }
+
+    public static float getSneakingEyeHeight(Entity entity, float fallback) {
+        if (entity == null || getRaceId(entity).length() == 0) {
+            return fallback;
+        }
+        float value = entity.getEntityData().getFloat(TAG_SNEAKING_EYE_HEIGHT);
+        return value > 0.0F ? value : getStandingEyeHeight(entity, fallback);
+    }
+}

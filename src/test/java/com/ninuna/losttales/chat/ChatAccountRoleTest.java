@@ -1,0 +1,146 @@
+package com.ninuna.losttales.chat;
+
+import com.ninuna.losttales.gui.style.LostTalesColors;
+import java.util.Arrays;
+import java.util.Collections;
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+public final class ChatAccountRoleTest {
+
+    @Before
+    public void setUp() {
+        ChatRoleCatalog.install(ChatRoleFixtures.catalogue());
+    }
+
+    @After
+    public void tearDown() {
+        ChatRoleCatalog.resetToBuiltIn();
+    }
+
+    @Test
+    public void noneOccupiesNoBitAndHasNoName() {
+        assertEquals(0, ChatAccountRole.NONE.bit());
+        assertTrue(ChatAccountRole.NONE.isNone());
+        assertEquals("", ChatAccountRole.NONE.getDisplayName());
+        assertEquals(0, ChatAccountRole.NONE.bit());
+        assertEquals(Collections.emptyList(), ChatAccountRole.fromMask(0));
+        assertEquals(ChatAccountRole.NONE, ChatAccountRole.primary(0));
+        assertEquals(ChatAccountRole.NONE, ChatAccountRole.byId("nobody"));
+    }
+
+    @Test
+    public void everyRoleHasItsOwnBit() {
+        int seen = 0;
+        for (ChatAccountRole role : ChatAccountRole.all()) {
+            assertFalse(role.isNone());
+            assertEquals(0, seen & role.bit());
+            assertTrue(role.getDisplayName().length() > 0);
+            seen |= role.bit();
+            assertEquals(Collections.singletonList(role),
+                    ChatAccountRole.fromMask(role.bit()));
+            assertEquals(role, ChatAccountRole.primary(role.bit()));
+            assertEquals(role, ChatAccountRole.byId(role.getId()));
+        }
+        assertTrue(ChatAccountRole.isValidMask(seen));
+        assertFalse(ChatAccountRole.isValidMask(0x80));
+        assertEquals(ChatAccountRole.TEAM.bit() | ChatRoleFixtures.OPERATOR.bit(), seen);
+    }
+
+    @Test
+    public void theTeamMarkIsPrimaryOverOperatorAndBothAreListed() {
+        int both = ChatRoleFixtures.maskOf(ChatRoleFixtures.OPERATOR,
+                ChatAccountRole.TEAM);
+        assertEquals(Arrays.asList(ChatAccountRole.TEAM,
+                ChatRoleFixtures.OPERATOR), ChatAccountRole.fromMask(both));
+        assertEquals(ChatAccountRole.TEAM, ChatAccountRole.primary(both));
+        assertEquals(LostTalesColors.rgb(LostTalesColors.MULBERRY),
+                ChatAccountRole.TEAM.getColor());
+        assertEquals(0x7C3D64, ChatAccountRole.TEAM.getColor());
+        assertEquals(LostTalesColors.rgb(LostTalesColors.CRIMSON),
+                ChatRoleFixtures.OPERATOR.getColor());
+        assertTrue(ChatAccountRole.TEAM.isLocked());
+        assertFalse(ChatRoleFixtures.OPERATOR.isLocked());
+        assertEquals(1, ChatAccountRole.TEAM.bit());
+        assertEquals(2, ChatRoleFixtures.OPERATOR.bit());
+    }
+
+    @Test
+    public void theOnlyRoleInCodeIsTheTeamMark() {
+        assertEquals(Collections.singletonList(ChatAccountRole.TEAM),
+                ChatRoleCatalog.builtIn().roles());
+        assertTrue(ChatRoleCatalog.builtIn().byId(ChatRoleFixtures.OPERATOR_ID) == null);
+        assertEquals(ChatRoleFixtures.OPERATOR_ID, ChatRoleFixtures.OPERATOR.getId());
+        assertEquals(2, ChatRoleFixtures.OPERATOR.bit());
+    }
+
+    @Test
+    public void unknownBitsAreIgnoredWhenReading() {
+        int mask = ChatRoleFixtures.OPERATOR.bit() | 0x80;
+        assertFalse(ChatAccountRole.isValidMask(mask));
+        assertEquals(Collections.singletonList(ChatRoleFixtures.OPERATOR),
+                ChatAccountRole.fromMask(mask));
+    }
+
+    @Test
+    public void nameColourFollowsThePrimaryRole() {
+        assertEquals(LostTalesColors.rgb(LostTalesColors.HUD_LABEL),
+                ChatAccountRole.nameColor(0));
+        assertEquals(ChatRoleFixtures.OPERATOR.getColor(),
+                ChatAccountRole.nameColor(ChatRoleFixtures.OPERATOR.bit()));
+        assertEquals(ChatAccountRole.TEAM.getColor(),
+                ChatAccountRole.nameColor(ChatRoleFixtures.maskOf(
+                        ChatRoleFixtures.OPERATOR,
+                        ChatAccountRole.TEAM)));
+    }
+
+    @Test
+    public void aConfigRoleTakesTheNextBitAndItsRankPlacesIt() {
+        ChatAccountRole moderator = ChatAccountRole.custom("moderator", "Moderator",
+                "Keeps the peace.", 0x123456, true, 5,
+                Collections.singletonList(ChatRoleSource.opLevel(1)), null, null);
+        ChatRoleCatalog.install(ChatRoleCatalog.of(
+                Arrays.asList(ChatRoleFixtures.OPERATOR, moderator), null, null));
+        ChatAccountRole listed = ChatAccountRole.byId("moderator");
+        assertFalse(listed.isNone());
+        assertEquals(4, listed.bit());
+        assertEquals("Moderator", listed.getDisplayName());
+        assertEquals("Keeps the peace.", listed.getDisplayDescription());
+        assertEquals(Arrays.asList(ChatAccountRole.TEAM, listed, ChatRoleFixtures.OPERATOR),
+                ChatAccountRole.all());
+        assertEquals(listed, ChatAccountRole.primary(
+                listed.bit() | ChatRoleFixtures.OPERATOR.bit()));
+        assertTrue(ChatAccountRole.isValidMask(7));
+        assertFalse(ChatAccountRole.isValidMask(8));
+    }
+
+    // An integrated server shares the JVM with its client, so installing the client's copy must
+    // leave the server's alone.
+    @Test
+    public void aClientCopyNeverReplacesTheServerCatalogue() {
+        ChatRoleCatalog served = ChatRoleFixtures.catalogue();
+        ChatRoleCatalog.installServer(served);
+        try {
+            ChatAccountRole operator = served.byId(ChatRoleFixtures.OPERATOR_ID);
+            assertFalse(operator.getSources().isEmpty());
+            ChatAccountRole wire = ChatAccountRole.fromWire(operator.getId(),
+                    operator.getBitIndex(), operator.getNameKey(),
+                    operator.getName(), operator.getDescription(),
+                    operator.getColor(), operator.isMentionable(), operator.isLocked(),
+                    operator.getRank(), operator.getIcon());
+            assertTrue(wire.getSources().isEmpty());
+            ChatRoleCatalog.install(ChatRoleCatalog.fromWire(
+                    Collections.singletonList(wire)));
+            ChatRoleCatalog.resetToBuiltIn();
+            assertTrue(ChatRoleCatalog.server() == served);
+            assertFalse(ChatRoleCatalog.server().byId(ChatRoleFixtures.OPERATOR_ID).getSources().isEmpty());
+        } finally {
+            ChatRoleCatalog.installServer(null);
+        }
+    }
+}

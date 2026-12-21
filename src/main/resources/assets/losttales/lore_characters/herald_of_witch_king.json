@@ -1,0 +1,8 @@
+{
+  "id": "losttales:herald_of_witch_king",
+  "name": "Herald of the Witch-king",
+  "race": "losttales:uruk",
+  "body_type": "losttales:neutral",
+  "skin": "losttales:black_uruk_1",
+  "faction": "lotr:mordor"
+}

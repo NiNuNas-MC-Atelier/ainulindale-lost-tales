@@ -1,0 +1,49 @@
+{
+  "id": "losttales:tutorial/meet_nia",
+  "repeatable": false,
+  "restartable": true,
+  "startMode": "interaction",
+  "interaction": {
+    "entity": "losttales.Nia"
+  },
+  "markers": {
+    "giver": "losttales:quest_giver_nia"
+  },
+  "rewards": {
+    "experience": "20",
+    "items": "minecraft:bread*2,minecraft:emerald*1"
+  },
+  "stages": [
+    {
+      "id": "10",
+      "objectives": [
+        {
+          "id": "gather_sticks",
+          "type": "gather",
+          "optional": false,
+          "params": {
+            "item": "minecraft:stick",
+            "count": "4"
+          }
+        }
+      ]
+    },
+    {
+      "id": "20",
+      "objectives": [
+        {
+          "id": "give_sticks_to_nia",
+          "type": "deliver",
+          "optional": false,
+          "params": {
+            "entity": "losttales.Nia",
+            "item": "minecraft:stick",
+            "count": "4",
+            "marker": "losttales:quest_giver_nia",
+            "radius": "8"
+          }
+        }
+      ]
+    }
+  ]
+}

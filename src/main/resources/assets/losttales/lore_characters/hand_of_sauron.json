@@ -1,0 +1,8 @@
+{
+  "id": "losttales:hand_of_sauron",
+  "name": "Hand of Sauron",
+  "race": "losttales:uruk",
+  "body_type": "losttales:neutral",
+  "skin": "losttales:black_uruk_0",
+  "faction": "lotr:mordor"
+}

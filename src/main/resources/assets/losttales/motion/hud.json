@@ -1,0 +1,9 @@
+{
+  "hud.chat.hide": {
+    "duration": 180,
+    "curve": "ease_in_out"
+  },
+  "hud.feed.rise": {
+    "follow": 0.08
+  }
+}

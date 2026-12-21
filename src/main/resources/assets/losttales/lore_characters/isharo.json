@@ -1,0 +1,8 @@
+{
+  "id": "losttales:isharo",
+  "name": "Isharo",
+  "race": "losttales:human",
+  "body_type": "losttales:masculine",
+  "skin": "losttales:human_haradrim_masculine_0",
+  "faction": "lotr:near_harad"
+}

@@ -1,0 +1,44 @@
+{
+  "id": "losttales:path/survivalist/under_open_sky",
+  "repeatable": false,
+  "restartable": true,
+  "startMode": "item",
+  "prerequisites": {
+    "completed": "losttales:path/survivalist/tools_of_the_trail"
+  },
+  "stages": [
+    {
+      "id": "10",
+      "objectives": [
+        {
+          "id": "gather_wool",
+          "type": "gather",
+          "optional": false,
+          "params": {
+            "item": "minecraft:wool",
+            "count": "3"
+          }
+        }
+      ]
+    },
+    {
+      "id": "20",
+      "objectives": [
+        {
+          "id": "craft_bed",
+          "type": "craft",
+          "optional": false,
+          "params": {
+            "item": "minecraft:bed",
+            "count": "1"
+          }
+        }
+      ]
+    }
+  ],
+  "rewards": {
+    "experience": "35",
+    "items": "minecraft:leather*3,minecraft:feather*4",
+    "starter": "losttales:path/survivalist/night_watch"
+  }
+}

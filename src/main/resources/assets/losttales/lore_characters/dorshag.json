@@ -1,0 +1,8 @@
+{
+  "id": "losttales:dorshag",
+  "name": "Dorshag, Spider Herald",
+  "race": "losttales:orc",
+  "body_type": "losttales:neutral",
+  "skin": "losttales:orc_3",
+  "faction": "lotr:dol_guldur"
+}

@@ -1,0 +1,8 @@
+{
+  "id": "losttales:ar_zimradur",
+  "name": "Ar-Zimradur",
+  "race": "losttales:human",
+  "body_type": "losttales:masculine",
+  "skin": "losttales:human_harnedor_masculine_0",
+  "faction": "lotr:near_harad"
+}

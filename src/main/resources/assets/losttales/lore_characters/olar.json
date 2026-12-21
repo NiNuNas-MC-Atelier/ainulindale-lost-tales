@@ -1,0 +1,8 @@
+{
+  "id": "losttales:olar",
+  "name": "Olar",
+  "race": "losttales:human",
+  "body_type": "losttales:masculine",
+  "skin": "losttales:human_bree_masculine_4",
+  "faction": "lotr:bree"
+}

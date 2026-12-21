@@ -1,0 +1,21 @@
+{
+  "map_markers": [
+    {
+      "id": "losttales:riverbend_farmstead",
+      "relevance": "low",
+      "icon": "shack",
+      "color": "purple",
+      "dimension": "lotr:middle_earth",
+      "x": 75.0,
+      "z": 270.0,
+      "compassFadeInRadius": 240.0,
+      "discoveryRadius": 12.0,
+      "isDiscoverable": true,
+      "hiddenUntilDiscovered": false,
+      "requiresRegionUnlock": true,
+      "hasFastTravel": false,
+      "hasWaystone": true,
+      "waystoneStructureType": "losttales:glowstone_house"
+    }
+  ]
+}

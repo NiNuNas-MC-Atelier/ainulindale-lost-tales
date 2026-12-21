@@ -1,0 +1,8 @@
+{
+  "id": "losttales:voramir",
+  "name": "Voramir, Lord of Anfalas",
+  "race": "losttales:human",
+  "body_type": "losttales:masculine",
+  "skin": "losttales:human_gondor_masculine_8",
+  "faction": "lotr:gondor"
+}

@@ -1,0 +1,116 @@
+package com.ninuna.losttales.chat;
+
+import java.util.Arrays;
+import java.util.HashSet;
+import org.junit.Test;
+
+import static org.junit.Assert.assertEquals;
+
+public final class ChatChannelTest {
+
+    @Test
+    public void presentationOrderIsGlobalProximityFactionOocFellowship() {
+        assertEquals(Arrays.asList(ChatChannel.GLOBAL, ChatChannel.PROXIMITY,
+                ChatChannel.FACTION, ChatChannel.OOC, ChatChannel.FELLOWSHIP,
+                ChatChannel.OPERATOR, ChatChannel.CONSOLE,
+                ChatChannel.SERVER_LOG),
+                ChatChannel.presentationOrder());
+        HashSet<ChatChannel> presented = new HashSet<ChatChannel>(
+                Arrays.asList(ChatChannel.values()));
+        presented.remove(ChatChannel.WHISPER);
+        assertEquals(presented,
+                new HashSet<ChatChannel>(ChatChannel.presentationOrder()));
+        assertEquals(ChatChannel.values().length - 1,
+                ChatChannel.presentationOrder().size());
+        assertEquals("whisper", ChatChannel.WHISPER.getId());
+    }
+
+    @Test
+    public void idsAreTheChannelsNames() {
+        for (ChatChannel channel : ChatChannel.values()) {
+            if (channel == ChatChannel.CONSOLE
+                    || channel == ChatChannel.SERVER_LOG) {
+                continue;
+            }
+            assertEquals(channel.getDisplayName().replaceFirst(" Chat$", "")
+                    .toLowerCase(java.util.Locale.ROOT).replace(' ', '_'),
+                    channel.getId());
+        }
+        assertEquals("Global Chat", ChatChannel.GLOBAL.getDisplayName());
+        assertEquals("chat.losttales.channel.global", ChatChannel.GLOBAL.getNameKey());
+        assertEquals("global", ChatChannel.GLOBAL.getId());
+        assertEquals("proximity", ChatChannel.PROXIMITY.getId());
+        assertEquals("fellowship", ChatChannel.FELLOWSHIP.getId());
+        assertEquals("faction", ChatChannel.FACTION.getId());
+        assertEquals("ooc", ChatChannel.OOC.getId());
+        assertEquals("operator", ChatChannel.OPERATOR.getId());
+        assertEquals("console", ChatChannel.CONSOLE.getId());
+        assertEquals("server_log", ChatChannel.SERVER_LOG.getId());
+        assertEquals(null, ChatChannel.fromId("all"));
+        assertEquals(null, ChatChannel.fromId("admin"));
+        assertEquals(ChatChannel.FELLOWSHIP, ChatChannel.fromId(" Fellowship "));
+        for (ChatChannel channel : ChatChannel.values()) {
+            assertEquals(channel, ChatChannel.fromId(channel.getId()));
+        }
+        assertEquals(null, ChatChannel.fromId("trade"));
+        assertEquals(null, ChatChannel.fromId(null));
+    }
+
+    @Test
+    public void outOfCharacterIsOneChannel() {
+        assertEquals(null, ChatChannel.fromId("discord"));
+        assertEquals(ChatChannel.OOC, ChatChannel.fromId(" OOC "));
+        assertEquals("ooc", ChatChannel.OOC.getId());
+        assertEquals("OOC Chat", ChatChannel.OOC.getDisplayName());
+        assertEquals(ChatRecipientRule.SELF,
+                ChatChannel.CONSOLE.getRecipientRule());
+        assertEquals(ChatRecipientRule.CONSOLE_READERS,
+                ChatChannel.SERVER_LOG.getRecipientRule());
+        assertEquals("Console", ChatChannel.CONSOLE.getDisplayName());
+        assertEquals("Server Log",
+                ChatChannel.SERVER_LOG.getDisplayName());
+        assertEquals("console", ChatChannel.CONSOLE.getId());
+        assertEquals("server_log", ChatChannel.SERVER_LOG.getId());
+        assertEquals(false, ChatChannel.CONSOLE.isBridgeable());
+        assertEquals(false, ChatChannel.SERVER_LOG.isBridgeable());
+        assertEquals(ChatRecipientRule.OPERATORS,
+                ChatChannel.OPERATOR.getRecipientRule());
+        assertEquals(ChatPresentationMode.OUT_OF_CHARACTER,
+                ChatChannel.OPERATOR.getPresentation());
+    }
+
+    @Test
+    public void accessSaysWhatEachChannelAsksFor() {
+        assertEquals(ChatChannelAccess.NONE, ChatChannel.GLOBAL.getAccess());
+        assertEquals(ChatChannelAccess.NONE,
+                ChatChannel.PROXIMITY.getAccess());
+        assertEquals(ChatChannelAccess.NONE, ChatChannel.OOC.getAccess());
+        assertEquals(ChatChannelAccess.NONE,
+                ChatChannel.CONSOLE.getAccess());
+        assertEquals(ChatChannelAccess.NONE,
+                ChatChannel.WHISPER.getAccess());
+        assertEquals(ChatChannelAccess.CHARACTER_FACTION,
+                ChatChannel.FACTION.getAccess());
+        assertEquals(ChatChannelAccess.FELLOWSHIP_MEMBERSHIP,
+                ChatChannel.FELLOWSHIP.getAccess());
+        assertEquals(ChatChannelAccess.NONE,
+                ChatChannel.OPERATOR.getAccess());
+        assertEquals(ChatRecipientRule.EVERYONE,
+                ChatChannel.OOC.getRecipientRule());
+        assertEquals(ChatPresentationMode.OUT_OF_CHARACTER,
+                ChatChannel.OOC.getPresentation());
+    }
+
+    @Test
+    public void bridgeableMarksTheChannelsThatMayLeaveTheGame() {
+        assertEquals(true, ChatChannel.GLOBAL.isBridgeable());
+        assertEquals(true, ChatChannel.PROXIMITY.isBridgeable());
+        assertEquals(true, ChatChannel.FACTION.isBridgeable());
+        assertEquals(true, ChatChannel.OOC.isBridgeable());
+        assertEquals(true, ChatChannel.OPERATOR.isBridgeable());
+        assertEquals(false, ChatChannel.FELLOWSHIP.isBridgeable());
+        assertEquals(false, ChatChannel.CONSOLE.isBridgeable());
+        assertEquals(false, ChatChannel.WHISPER.isBridgeable());
+    }
+
+}

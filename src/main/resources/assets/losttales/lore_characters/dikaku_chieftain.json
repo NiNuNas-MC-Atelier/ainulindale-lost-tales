@@ -1,0 +1,8 @@
+{
+  "id": "losttales:dikaku_chieftain",
+  "name": "Dikaku Chieftain",
+  "race": "losttales:human",
+  "body_type": "losttales:masculine",
+  "skin": "losttales:human_moredain_masculine_0",
+  "faction": "lotr:morwaith"
+}

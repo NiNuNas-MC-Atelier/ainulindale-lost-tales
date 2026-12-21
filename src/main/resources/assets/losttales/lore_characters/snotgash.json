@@ -1,0 +1,8 @@
+{
+  "id": "losttales:snotgash",
+  "name": "Snotgash",
+  "race": "losttales:orc",
+  "body_type": "losttales:neutral",
+  "skin": "losttales:orc_0",
+  "faction": "lotr:mordor"
+}

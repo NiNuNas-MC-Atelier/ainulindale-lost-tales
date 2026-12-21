@@ -1,0 +1,8 @@
+{
+  "id": "losttales:anardil",
+  "name": "Anardil, Lord of Morthond",
+  "race": "losttales:human",
+  "body_type": "losttales:masculine",
+  "skin": "losttales:human_gondor_masculine_0",
+  "faction": "lotr:gondor"
+}

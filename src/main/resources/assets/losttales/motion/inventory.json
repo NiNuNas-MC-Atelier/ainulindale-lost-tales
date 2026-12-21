@@ -1,0 +1,6 @@
+{
+  "inventory.item.slide": {
+    "duration": 140,
+    "curve": "back_out"
+  }
+}

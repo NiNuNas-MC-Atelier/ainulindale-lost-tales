@@ -1,0 +1,8 @@
+{
+  "id": "losttales:alatar",
+  "name": "Alatar",
+  "race": "losttales:human",
+  "body_type": "losttales:masculine",
+  "skin": "losttales:human_bree_masculine_1",
+  "faction": "lotr:dorwinion"
+}

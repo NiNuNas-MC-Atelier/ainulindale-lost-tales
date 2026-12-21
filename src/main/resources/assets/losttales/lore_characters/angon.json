@@ -1,0 +1,8 @@
+{
+  "id": "losttales:angon",
+  "name": "Angon, Lord of Lamedon",
+  "race": "losttales:human",
+  "body_type": "losttales:masculine",
+  "skin": "losttales:human_gondor_masculine_1",
+  "faction": "lotr:gondor"
+}

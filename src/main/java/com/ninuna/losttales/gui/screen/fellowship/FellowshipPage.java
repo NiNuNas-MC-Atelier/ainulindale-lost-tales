@@ -1,0 +1,1389 @@
+package com.ninuna.losttales.gui.screen.fellowship;
+
+import com.ninuna.losttales.client.motion.MotionIds;
+import com.ninuna.losttales.client.motion.Motions;
+import com.ninuna.losttales.client.window.MenuWindow;
+import com.ninuna.losttales.client.window.PageKeys;
+import com.ninuna.losttales.client.window.OptionGlyph;
+import com.ninuna.losttales.client.window.PageOption;
+import com.ninuna.losttales.chat.ChatChannel;
+import com.ninuna.losttales.client.fellowship.ClientFellowshipDisplayNames;
+import com.ninuna.losttales.client.fellowship.ClientFellowshipIcons;
+import com.ninuna.losttales.client.fellowship.ClientFellowshipMarks;
+import com.ninuna.losttales.client.fellowship.ClientFellowshipStateCache;
+import com.ninuna.losttales.client.fellowship.FellowshipClientRequestManager;
+import com.ninuna.losttales.client.fellowship.FellowshipMemberWords;
+import com.ninuna.losttales.client.window.BarItem;
+import com.ninuna.losttales.client.window.PageContent;
+import com.ninuna.losttales.client.window.PageSearch;
+import com.ninuna.losttales.client.window.TabIcons;
+import com.ninuna.losttales.client.window.WheelStep;
+import com.ninuna.losttales.client.window.WindowLists;
+import com.ninuna.losttales.client.chat.ChatInbox;
+import com.ninuna.losttales.client.window.NamingWindow;
+import com.ninuna.losttales.client.window.WindowScreen;
+import com.ninuna.losttales.client.window.WindowStyle;
+import com.ninuna.losttales.gui.style.LostTalesColors;
+import com.ninuna.losttales.gui.style.LostTalesUiCutName;
+import com.ninuna.losttales.gui.style.LostTalesUiClip;
+import com.ninuna.losttales.gui.style.LostTalesUiHitBox;
+import com.ninuna.losttales.gui.style.LostTalesUiInk;
+import com.ninuna.losttales.gui.style.LostTalesUiSheet;
+import com.ninuna.losttales.chat.profanity.ChatProfanityCatalog;
+import com.ninuna.losttales.fellowship.model.Fellowship;
+import com.ninuna.losttales.fellowship.server.FellowshipNames;
+import com.ninuna.losttales.fellowship.model.FellowshipColor;
+import com.ninuna.losttales.fellowship.model.FellowshipSwitch;
+import com.ninuna.losttales.fellowship.server.FellowshipErrorId;
+import com.ninuna.losttales.fellowship.sync.FellowshipInvitationSnapshot;
+import com.ninuna.losttales.fellowship.sync.FellowshipInviteTargetSnapshot;
+import com.ninuna.losttales.fellowship.sync.FellowshipMemberPresence;
+import com.ninuna.losttales.fellowship.sync.FellowshipMemberSnapshot;
+import com.ninuna.losttales.fellowship.sync.FellowshipOperationFeedback;
+import com.ninuna.losttales.fellowship.sync.FellowshipSnapshot;
+import com.ninuna.losttales.fellowship.sync.FellowshipStateSnapshot;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.FontRenderer;
+import net.minecraft.client.gui.GuiTextField;
+import net.minecraft.client.resources.I18n;
+import net.minecraft.init.Items;
+import net.minecraft.item.ItemStack;
+import org.lwjgl.input.Keyboard;
+import org.lwjgl.opengl.GL11;
+
+// Draws only synced snapshots, and the server checks every action again. The server sends the state
+// when it changes, and the page asks for it when it comes on screen, when the invite field opens,
+// and every few seconds while there's no answer.
+public final class FellowshipPage extends PageContent {
+    public static final String PAGE_ID = "fellowship";
+
+    private static final int CHIP = 6;
+    private static final double SCROLL_SNAP = 0.1D;
+    private static final int MAX_NAME = 32;
+    private static final int RETRY_TICKS = 100;
+
+    private static final String INVITE = "invite";
+    private static final String CREATE = "create";
+    private static final String MAKE_LEADER = "make_leader";
+    private static final String GUIDE = "guide";
+    private static final String REMOVE = "remove";
+    private static final String ACCEPT = "accept";
+    private static final String DECLINE = "decline";
+    private static final String CANCEL_INVITE = "cancel_invite";
+    private static final String TRAVEL = "travel";
+    private static final String ICON = "icon";
+    private static final String GO_HERE = "go_here";
+    private static final String LEAVE = "leave";
+    private static final String DISBAND = "disband";
+    private static final String NAME = "name";
+    private static final String SWITCH = "switch:";
+
+    private static final OptionGlyph NO_FIGHTING_GLYPH = OptionGlyph.pattern(
+            "#...#",
+            ".#.#.",
+            "..#..",
+            ".#.#.",
+            "#...#");
+    private static final OptionGlyph NO_HIRED_HARM_GLYPH = OptionGlyph.pattern(
+            "#####",
+            "#...#",
+            "#...#",
+            ".#.#.",
+            "..#..");
+    private static final OptionGlyph SHOWN_ON_MAP_GLYPH = OptionGlyph.pattern(
+            ".###.",
+            "#.#.#",
+            ".###.");
+
+    private enum Kind { HEADING, FELLOWSHIP, NOTE, MEMBER, INCOMING, OUTGOING }
+
+    private FontRenderer font;
+    private int width = -1;
+    private int height = -1;
+
+    private int pendingRequestId;
+    private int stateRequestId;
+    private int ticksSinceAsked;
+    private UUID knownActiveIdentityId;
+    private UUID pendingInvitation;
+
+    private Kind pickedKind;
+    private UUID pickedFellowshipId;
+    private UUID pickedId;
+    private Row hovered;
+    private int scroll;
+    private double renderedScroll;
+    private long scrollNanos;
+    private String query = "";
+
+    private GuiTextField inviteField;
+    private boolean inviteFocused;
+    private int offered;
+    private boolean walkedOffers;
+
+    private static final class Row {
+        final Kind kind;
+        final String text;
+        final FellowshipSnapshot fellowship;
+        final FellowshipMemberSnapshot member;
+        final FellowshipInvitationSnapshot invitation;
+        final int height;
+
+        Row(Kind kind, String text, FellowshipSnapshot fellowship,
+            FellowshipMemberSnapshot member,
+            FellowshipInvitationSnapshot invitation, int height) {
+            this.kind = kind;
+            this.text = text;
+            this.fellowship = fellowship;
+            this.member = member;
+            this.invitation = invitation;
+            this.height = height;
+        }
+
+        UUID fellowshipId() {
+            return this.fellowship == null ? null : this.fellowship.getFellowshipId();
+        }
+
+        UUID id() {
+            if (this.member != null) {
+                return this.member.getIdentityId();
+            }
+            if (this.invitation != null) {
+                return this.invitation.getInvitationId();
+            }
+            return fellowshipId();
+        }
+
+        boolean pickable() {
+            return this.kind != Kind.HEADING && this.kind != Kind.NOTE;
+        }
+
+        boolean is(Kind kind, UUID fellowshipId, UUID id) {
+            return this.kind == kind && same(fellowshipId(), fellowshipId)
+                    && same(id(), id);
+        }
+
+        private static boolean same(UUID left, UUID right) {
+            return left == null ? right == null : left.equals(right);
+        }
+    }
+
+    private List<Row> rows(FellowshipStateSnapshot snapshot) {
+        List<Row> rows = new ArrayList<Row>();
+        if (snapshot == null || !snapshot.isAvailable() || this.font == null) {
+            return rows;
+        }
+        int rowHeight = MenuWindow.rowHeight();
+        PageSearch search = PageSearch.of(this.query);
+        List<Row> incoming = new ArrayList<Row>();
+        for (FellowshipInvitationSnapshot invitation : snapshot.getIncomingInvitations()) {
+            String inviter = ClientFellowshipDisplayNames.named(
+                    invitation.getInvitingCharacterName(),
+                    invitation.getInvitingAccountName());
+            if (search.matches(invitation.getFellowshipName(), inviter)) {
+                incoming.add(new Row(Kind.INCOMING, I18n.format(
+                        "gui.losttales.fellowship.invitation.row",
+                        invitation.getFellowshipName(), inviter),
+                        null, null, invitation, rowHeight));
+            }
+        }
+        if (!incoming.isEmpty()) {
+            rows.add(heading(I18n.format("gui.losttales.fellowship.heading.incoming",
+                    Integer.valueOf(incoming.size()))));
+            rows.addAll(incoming);
+        }
+        if (snapshot.getFellowships().isEmpty()) {
+            FellowshipErrorId refusal = snapshot.getCreateRefusal();
+            addNote(rows, I18n.format("gui.losttales.fellowship.no_fellowship") + " "
+                    + (refusal == FellowshipErrorId.NONE
+                    ? I18n.format("gui.losttales.fellowship.no_fellowship_detail")
+                    : ClientFellowshipDisplayNames.error(refusal)));
+        }
+        for (FellowshipSnapshot fellowship : snapshot.getFellowships()) {
+            boolean named = search.matches(fellowship.getName());
+            List<Row> inside = new ArrayList<Row>();
+            for (FellowshipMemberSnapshot member : fellowship.getMembers()) {
+                if (named || search.matches(member.getCharacterName())) {
+                    inside.add(new Row(Kind.MEMBER, member.getCharacterName(),
+                            fellowship, member, null, rowHeight));
+                }
+            }
+            for (FellowshipInvitationSnapshot invitation : snapshot.getOutgoingInvitations()) {
+                String invited = ClientFellowshipDisplayNames.named(
+                        invitation.getTargetCharacterName(),
+                        invitation.getTargetAccountName());
+                if (invitation.getFellowshipId().equals(fellowship.getFellowshipId())
+                        && (named || search.matches(invited))) {
+                    inside.add(new Row(Kind.OUTGOING, I18n.format(
+                            "gui.losttales.fellowship.invited", invited),
+                            fellowship, null, invitation, rowHeight));
+                }
+            }
+            if (named || !inside.isEmpty()) {
+                rows.add(new Row(Kind.FELLOWSHIP, I18n.format(
+                        "gui.losttales.fellowship.heading.fellowship",
+                        fellowship.getName(),
+                        Integer.valueOf(fellowship.getMemberCount()),
+                        Integer.valueOf(snapshot.getMemberLimit())),
+                        fellowship, null, null, rowHeight));
+                rows.addAll(inside);
+            }
+        }
+        if (snapshot.isIncomingTruncated() || snapshot.isOutgoingTruncated()) {
+            addNote(rows, I18n.format(
+                    "gui.losttales.fellowship.invitation_list_truncated"));
+        }
+        if (this.query.length() > 0 && found(rows) == 0) {
+            addNote(rows, I18n.format("gui.losttales.fellowship.search.none"));
+        }
+        return rows;
+    }
+
+    private static Row heading(String text) {
+        return new Row(Kind.HEADING, text, null, null, null,
+                MenuWindow.rowHeight());
+    }
+
+    private void addNote(List<Row> rows, String text) {
+        int lines = noteLines(text).size();
+        rows.add(new Row(Kind.NOTE, text, null, null, null,
+                Math.max(1, lines) * MenuWindow.rowHeight()));
+    }
+
+    private List<?> noteLines(String text) {
+        return this.font.listFormattedStringToWidth(text,
+                Math.max(1, this.width - 2 * MenuWindow.PADDING_X));
+    }
+
+    private static int found(List<Row> rows) {
+        int count = 0;
+        for (Row row : rows) {
+            if (row.kind == Kind.MEMBER || row.kind == Kind.INCOMING
+                    || row.kind == Kind.OUTGOING) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    private static int contentHeight(List<Row> rows) {
+        int total = 0;
+        for (Row row : rows) {
+            total += row.height;
+        }
+        return total;
+    }
+
+    private int bandHeight() {
+        return Math.max(MenuWindow.rowHeight(),
+                this.height - 2 * MenuWindow.PADDING_Y);
+    }
+
+    private int listTop() {
+        return MenuWindow.PADDING_Y - (int)Math.round(this.renderedScroll);
+    }
+
+    private int maxScroll(List<Row> rows) {
+        return Math.max(0, contentHeight(rows) - bandHeight());
+    }
+
+    @Override
+    public void tick() {
+        if (this.width < 0) {
+            return;
+        }
+        handlePendingOperation();
+        synchronizeSelection();
+        if (getSnapshot() == null) {
+            this.ticksSinceAsked++;
+            if (this.ticksSinceAsked >= RETRY_TICKS) {
+                askForState();
+            }
+        }
+        if (this.inviteField != null) {
+            this.inviteField.updateCursorCounter();
+        }
+    }
+
+    @Override
+    public void shown() {
+        if (this.width >= 0) {
+            askForState();
+        }
+    }
+
+    private void askForState() {
+        if (this.stateRequestId != 0
+                && ClientFellowshipStateCache.isRequestPending(this.stateRequestId)) {
+            return;
+        }
+        this.ticksSinceAsked = 0;
+        this.stateRequestId = FellowshipClientRequestManager.requestState();
+    }
+
+    private void handlePendingOperation() {
+        if (this.pendingRequestId == 0
+                || ClientFellowshipStateCache.isRequestPending(this.pendingRequestId)) {
+            return;
+        }
+        int completedRequestId = this.pendingRequestId;
+        this.pendingRequestId = 0;
+        FellowshipOperationFeedback feedback =
+                ClientFellowshipStateCache.getOperation(completedRequestId);
+        if (feedback == null) {
+            return;
+        }
+        ClientFellowshipStateCache.clearOperation(completedRequestId);
+        if (feedback.isSuccessful()) {
+            sayDone(ClientFellowshipDisplayNames.operationSuccess(
+                    feedback.getOperationType()));
+        } else {
+            sayRefused(ClientFellowshipDisplayNames.error(feedback.getErrorId()));
+        }
+    }
+
+    private void synchronizeSelection() {
+        FellowshipStateSnapshot snapshot = getSnapshot();
+        UUID active = snapshot == null ? null : snapshot.getActiveIdentityId();
+        if (active != null && !active.equals(this.knownActiveIdentityId)) {
+            this.knownActiveIdentityId = active;
+            this.pickedKind = null;
+            this.scroll = 0;
+            WindowScreen screen = WindowScreen.current();
+            if (screen != null) {
+                screen.stopNaming(tab().id());
+            }
+            clearAnswer();
+        }
+        if (snapshot != null && this.pendingInvitation != null) {
+            pick(Kind.INCOMING, null, this.pendingInvitation);
+            this.pendingInvitation = null;
+        }
+        if (snapshot == null || picked(rows(snapshot)) != null) {
+            return;
+        }
+        FellowshipSnapshot travelling = snapshot.getTravellingFellowship();
+        if (travelling != null) {
+            pick(Kind.FELLOWSHIP, travelling.getFellowshipId(),
+                    travelling.getFellowshipId());
+        } else if (!snapshot.getIncomingInvitations().isEmpty()) {
+            pick(Kind.INCOMING, null, snapshot.getIncomingInvitations().get(0)
+                    .getInvitationId());
+        } else {
+            this.pickedKind = null;
+            this.pickedFellowshipId = null;
+            this.pickedId = null;
+        }
+    }
+
+    @Override
+    public void show(String invitationId) {
+        try {
+            this.pendingInvitation = UUID.fromString(invitationId);
+        } catch (IllegalArgumentException malformed) {
+            this.pendingInvitation = null;
+        }
+    }
+
+    private void pick(Kind kind, UUID fellowshipId, UUID id) {
+        this.pickedKind = kind;
+        this.pickedFellowshipId = fellowshipId;
+        this.pickedId = id;
+    }
+
+    private Row picked(List<Row> rows) {
+        if (this.pickedKind == null) {
+            return null;
+        }
+        for (Row row : rows) {
+            if (row.pickable() && row.is(this.pickedKind, this.pickedFellowshipId,
+                    this.pickedId)) {
+                return row;
+            }
+        }
+        return null;
+    }
+
+    private FellowshipSnapshot current(FellowshipStateSnapshot snapshot) {
+        if (snapshot == null) {
+            return null;
+        }
+        FellowshipSnapshot picked = snapshot.getFellowship(this.pickedFellowshipId);
+        return picked != null ? picked : snapshot.getTravellingFellowship();
+    }
+
+    private void beginRequest(int requestId, boolean showWorkingStatus) {
+        this.pendingRequestId = requestId;
+        if (showWorkingStatus) {
+            sayWorking(I18n.format("gui.losttales.fellowship.working"));
+        }
+    }
+
+    private boolean isPending() {
+        return this.pendingRequestId != 0
+                && ClientFellowshipStateCache.isRequestPending(this.pendingRequestId);
+    }
+
+    @Override
+    public void draw(Minecraft minecraft, LostTalesUiHitBox box, double clipX,
+                     double clipY, double pointerX, double pointerY,
+                     float partialTicks, int alpha) {
+        this.font = minecraft.fontRenderer;
+        this.width = (int)Math.floor(box.width);
+        this.height = (int)Math.floor(box.height);
+        if (this.stateRequestId == 0) {
+            askForState();
+        }
+        GL11.glPushMatrix();
+        try {
+            GL11.glTranslatef((float)box.left, (float)box.top, 0.0F);
+            drawPage(minecraft, box, pointerX, pointerY, alpha);
+        } finally {
+            GL11.glPopMatrix();
+        }
+    }
+
+    private void drawPage(Minecraft minecraft, LostTalesUiHitBox box,
+                          double pointerX, double pointerY, int alpha) {
+        FellowshipStateSnapshot snapshot = getSnapshot();
+        if (snapshot == null || !snapshot.isAvailable()) {
+            drawCentred(unavailableMessage(snapshot), alpha);
+            return;
+        }
+        List<Row> rows = rows(snapshot);
+        clampScroll(rows);
+        glideScroll();
+        this.hovered = rowAt(rows, box, pointerX, pointerY);
+        Row picked = picked(rows);
+        int bandTop = MenuWindow.PADDING_Y;
+        int bandBottom = bandTop + bandHeight();
+        int surfaceAlpha = WindowLists.pageSurfaceAlpha(minecraft, alpha);
+        int y = listTop();
+        for (Row row : rows) {
+            if (row == picked || row == this.hovered) {
+                int litTop = Math.max(bandTop, y);
+                int litBottom = Math.min(bandBottom, y + row.height);
+                if (litBottom > litTop) {
+                    WindowLists.drawLitRow(0.0D, box.width, 0.0D, litTop,
+                            box.width, litBottom, surfaceAlpha);
+                }
+            }
+            y += row.height;
+        }
+        boolean clipped = LostTalesUiClip.beginLocal(minecraft, 0.0F, bandTop,
+                (float)box.width, bandBottom);
+        try {
+            y = listTop();
+            for (int index = 0; index < rows.size(); index++) {
+                Row row = rows.get(index);
+                if (y >= bandBottom) {
+                    break;
+                }
+                if (y + row.height > bandTop) {
+                    drawRow(snapshot, row, index, y, row == picked,
+                            row == this.hovered, alpha);
+                }
+                y += row.height;
+            }
+        } finally {
+            LostTalesUiClip.end(clipped);
+        }
+        WindowLists.drawScroll(0.0D, 0.0D, box.width, box.height, bandTop,
+                bandBottom, this.renderedScroll, maxScroll(rows), alpha);
+    }
+
+    private static String unavailableMessage(FellowshipStateSnapshot snapshot) {
+        if (snapshot != null) {
+            return ClientFellowshipDisplayNames.error(snapshot.getStateErrorId())
+                    + " " + I18n.format("gui.losttales.fellowship.asking_again");
+        }
+        return ClientFellowshipStateCache.getState()
+                == ClientFellowshipStateCache.SyncState.ERROR
+                ? ClientFellowshipDisplayNames.error(FellowshipErrorId.INTERNAL_ERROR)
+                        + " " + I18n.format("gui.losttales.fellowship.asking_again")
+                : I18n.format("gui.losttales.fellowship.loading");
+    }
+
+    private void drawCentred(String text, int alpha) {
+        int rowHeight = MenuWindow.rowHeight();
+        List<?> lines = noteLines(text);
+        int y = LostTalesUiInk.centredStart(this.height,
+                lines.size() * rowHeight);
+        for (Object line : lines) {
+            String each = String.valueOf(line);
+            LostTalesUiInk.drawText(this.font, each,
+                    (this.width - this.font.getStringWidth(each)) / 2,
+                    y + LostTalesUiInk.centredStart(rowHeight,
+                            LostTalesUiInk.CAP_HEIGHT),
+                    WindowStyle.asideRgb(), alpha);
+            y += rowHeight;
+        }
+    }
+
+    private void drawRow(FellowshipStateSnapshot snapshot, Row row, int index,
+                         int y, boolean picked, boolean hovered, int alpha) {
+        Integer key = Integer.valueOf(index);
+        int rowHeight = MenuWindow.rowHeight();
+        int left = MenuWindow.PADDING_X;
+        int right = this.width - MenuWindow.PADDING_X;
+        int textTop = y + LostTalesUiInk.centredStart(rowHeight,
+                LostTalesUiInk.CAP_HEIGHT);
+        if (row.kind == Kind.NOTE) {
+            for (Object line : noteLines(row.text)) {
+                LostTalesUiInk.drawText(this.font, String.valueOf(line), left,
+                        textTop, WindowStyle.asideRgb(), alpha);
+                textTop += rowHeight;
+            }
+            return;
+        }
+        String aside = asideOf(snapshot, row);
+        int asideWidth = this.font.getStringWidth(aside);
+        int wordsRight = aside.length() == 0 ? right
+                : right - asideWidth - MenuWindow.VALUE_GAP;
+        if (row.kind == Kind.HEADING || row.kind == Kind.FELLOWSHIP) {
+            boolean lit = picked || hovered;
+            WindowLists.drawHeading(this.font, row.text, left, left,
+                    wordsRight, right, y, rowHeight, lit, alpha, this, key,
+                    hovered);
+            if (aside.length() > 0) {
+                LostTalesUiInk.drawText(this.font, aside, right - asideWidth,
+                        WindowLists.headingTextTop(y, rowHeight),
+                        WindowStyle.asideRgb(), alpha);
+            }
+            return;
+        }
+        if (row.kind == Kind.MEMBER) {
+            drawChip(row.member.getColor(),
+                    left + LostTalesUiInk.centredStart(TabIcons.SIZE, CHIP),
+                    textTop + Math.floorDiv(LostTalesUiInk.CAP_HEIGHT - CHIP, 2),
+                    alpha);
+        }
+        int labelLeft = left + TabIcons.SLOT + TabIcons.GAP;
+        boolean away = row.member != null
+                && row.member.getPresence() != FellowshipMemberPresence.HERE;
+        LostTalesUiCutName.drawText(this.font, row.text, labelLeft, textTop,
+                wordsRight - labelLeft, away || row.kind == Kind.OUTGOING
+                        ? WindowStyle.asideRgb() : LostTalesUiInk.IVORY, alpha,
+                this, key, hovered);
+        if (aside.length() > 0) {
+            boolean expired = row.invitation != null
+                    && row.invitation.isExpired(System.currentTimeMillis());
+            LostTalesUiInk.drawText(this.font, aside, right - asideWidth,
+                    textTop, expired ? LostTalesColors.rgb(LostTalesColors.RED)
+                            : WindowStyle.asideRgb(), alpha);
+        }
+    }
+
+    private static void drawChip(FellowshipColor colour, int x, int y,
+                                 int alpha) {
+        int shadow = LostTalesUiInk.argb(LostTalesUiInk.SHADOW,
+                LostTalesUiInk.shadowAlpha(alpha));
+        LostTalesUiInk.fillRect(x + CHIP, y + 1, x + CHIP + 1, y + CHIP + 1,
+                shadow);
+        LostTalesUiInk.fillRect(x + 1, y + CHIP, x + CHIP, y + CHIP + 1,
+                shadow);
+        LostTalesUiInk.fillRect(x, y, x + CHIP, y + CHIP, LostTalesUiInk.argb(
+                colour == null ? LostTalesUiInk.IVORY : colour.getRgb(), alpha));
+    }
+
+    private static String asideOf(FellowshipStateSnapshot snapshot, Row row) {
+        if (row.kind == Kind.FELLOWSHIP) {
+            FellowshipSnapshot travelling = snapshot.getTravellingFellowship();
+            return travelling != null && travelling.getFellowshipId()
+                    .equals(row.fellowshipId())
+                    ? I18n.format("gui.losttales.fellowship.travelling") : "";
+        }
+        if (row.kind == Kind.MEMBER) {
+            List<String> words = new ArrayList<String>(3);
+            UUID identityId = row.member.getIdentityId();
+            if (row.fellowship.isLeader(identityId)) {
+                words.add(I18n.format("gui.losttales.fellowship.leader"));
+            } else if (row.fellowship.isGuide(identityId)) {
+                words.add(I18n.format("gui.losttales.fellowship.guide"));
+            }
+            if (identityId.equals(snapshot.getActiveIdentityId())) {
+                words.add(I18n.format("gui.losttales.fellowship.you"));
+            } else {
+                String state = FellowshipMemberWords.of(row.member.getPresence(),
+                        row.member.getElsewhereName());
+                if (state.length() > 0) {
+                    words.add(state);
+                }
+            }
+            StringBuilder aside = new StringBuilder();
+            for (String word : words) {
+                aside.append(aside.length() == 0 ? "" : ", ").append(word);
+            }
+            return aside.toString();
+        }
+        return row.invitation == null ? ""
+                : formatExpiration(row.invitation, System.currentTimeMillis());
+    }
+
+    private Row rowAt(List<Row> rows, LostTalesUiHitBox box, double x,
+                      double y) {
+        double pageX = x - box.left;
+        double pageY = y - box.top;
+        if (!(pageX >= 0.0D && pageX < box.width
+                && pageY >= MenuWindow.PADDING_Y
+                && pageY < MenuWindow.PADDING_Y + bandHeight())) {
+            return null;
+        }
+        int top = listTop();
+        for (Row row : rows) {
+            if (pageY >= top && pageY < top + row.height) {
+                return row.pickable() ? row : null;
+            }
+            top += row.height;
+        }
+        return null;
+    }
+
+    @Override
+    public boolean mousePressed(Minecraft minecraft, LostTalesUiHitBox box,
+                                double x, double y, int button) {
+        if (this.width < 0) {
+            return false;
+        }
+        releaseField();
+        Row row = rowAt(rows(getSnapshot()), box, x, y);
+        if (button == 0 && row != null) {
+            pickRow(row);
+            return true;
+        }
+        return false;
+    }
+
+    private void pickRow(Row row) {
+        pick(row.kind, row.fellowshipId(), row.id());
+    }
+
+    @Override
+    public boolean acts(LostTalesUiHitBox box, double x, double y) {
+        return this.width >= 0
+                && rowAt(rows(getSnapshot()), box, x, y) != null;
+    }
+
+    @Override
+    public boolean scroll(LostTalesUiHitBox box, double x, double y,
+                          int lines) {
+        if (lines == 0 || this.width < 0) {
+            return false;
+        }
+        this.scroll += WheelStep.pixels(WheelStep.menuRows(lines),
+                MenuWindow.rowHeight());
+        clampScroll(rows(getSnapshot()));
+        return true;
+    }
+
+    private void clampScroll(List<Row> rows) {
+        int most = maxScroll(rows);
+        this.scroll = Math.max(0, Math.min(this.scroll, most));
+        this.renderedScroll = Math.max(0.0D, Math.min(most,
+                this.renderedScroll));
+    }
+
+    private void glideScroll() {
+        long now = System.nanoTime();
+        double elapsed = this.scrollNanos == 0L ? 0.0D
+                : (now - this.scrollNanos) / 1.0E9D;
+        this.scrollNanos = now;
+        if (Math.abs(this.scroll - this.renderedScroll) <= SCROLL_SNAP) {
+            this.renderedScroll = this.scroll;
+            return;
+        }
+        this.renderedScroll = Motions.followTravel(MotionIds.WINDOW_SCROLL,
+                this.renderedScroll, this.scroll, elapsed);
+    }
+
+    private void scrollToPicked(List<Row> rows) {
+        Row picked = picked(rows);
+        int top = 0;
+        for (Row row : rows) {
+            if (row == picked) {
+                if (top < this.scroll) {
+                    this.scroll = top;
+                } else if (top + row.height > this.scroll + bandHeight()) {
+                    this.scroll = top + row.height - bandHeight();
+                }
+                return;
+            }
+            top += row.height;
+        }
+    }
+
+    @Override
+    public boolean holdsKeys() {
+        return this.inviteFocused;
+    }
+
+    @Override
+    public void focusChanged(boolean hasKeys) {
+        if (!hasKeys) {
+            releaseField();
+        }
+    }
+
+    @Override
+    public List<PageKeys.Area> keyAreas() {
+        return PageKeys.pageArea("gui.losttales.page.fellowship",
+                PageKeys.pageKey(PAGE_ID, "pick",
+                        Keyboard.KEY_UP, PageKeys.OR, Keyboard.KEY_DOWN),
+                PageKeys.pageKey(PAGE_ID, "offered",
+                        Keyboard.KEY_UP, PageKeys.OR, Keyboard.KEY_DOWN),
+                PageKeys.pageKey(PAGE_ID, "complete", Keyboard.KEY_TAB),
+                PageKeys.pageKey(PAGE_ID, "invite", Keyboard.KEY_RETURN),
+                PageKeys.pageKey(PAGE_ID, "leave_field", Keyboard.KEY_ESCAPE),
+                PageKeys.pageKey(PAGE_ID, "wheel", PageKeys.WHEEL));
+    }
+
+    // Arrows walk the offered players, Tab writes the chosen name, Return invites, Escape leaves
+    // the field. Otherwise the arrows walk the list.
+    @Override
+    public boolean keyTyped(char typedChar, int keyCode) {
+        if (this.width < 0) {
+            return false;
+        }
+        if (this.inviteFocused && this.inviteField != null) {
+            return typeInField(typedChar, keyCode);
+        }
+        if (keyCode == Keyboard.KEY_UP || keyCode == Keyboard.KEY_DOWN) {
+            walkRows(keyCode == Keyboard.KEY_UP ? -1 : 1);
+            return true;
+        }
+        return false;
+    }
+
+    private boolean typeInField(char typedChar, int keyCode) {
+        List<FellowshipInviteTargetSnapshot> targets = offeredTargets();
+        if (keyCode == Keyboard.KEY_ESCAPE) {
+            releaseField();
+            return true;
+        }
+        if (keyCode == Keyboard.KEY_UP || keyCode == Keyboard.KEY_DOWN) {
+            if (!targets.isEmpty()) {
+                int step = keyCode == Keyboard.KEY_UP ? -1 : 1;
+                this.offered = ((this.offered + step) % targets.size()
+                        + targets.size()) % targets.size();
+                this.walkedOffers = true;
+            }
+            return true;
+        }
+        FellowshipInviteTargetSnapshot chosen = this.offered >= 0
+                && this.offered < targets.size() ? targets.get(this.offered)
+                : null;
+        if (keyCode == Keyboard.KEY_TAB) {
+            if (chosen != null) {
+                this.inviteField.setText(chosen.getCharacterName());
+                this.offered = 0;
+            }
+            return true;
+        }
+        if (keyCode == Keyboard.KEY_RETURN
+                || keyCode == Keyboard.KEY_NUMPADENTER) {
+            String typed = this.inviteField.getText().trim();
+            if (chosen != null && (this.walkedOffers || typed.length() == 0)) {
+                invite(chosen.getCharacterName());
+            } else if (typed.length() > 0) {
+                invite(typed);
+            }
+            return true;
+        }
+        String before = this.inviteField.getText();
+        this.inviteField.textboxKeyTyped(typedChar, keyCode);
+        if (!before.equals(this.inviteField.getText())) {
+            this.offered = 0;
+            this.walkedOffers = false;
+        }
+        return true;
+    }
+
+    private void openNaming(final UUID renamed, String name) {
+        WindowScreen screen = WindowScreen.current();
+        if (screen == null) {
+            return;
+        }
+        String key = tab().id();
+        String about = renamed == null ? CREATE : NAME;
+        if (screen.isNaming(key, about)) {
+            screen.stopNaming(key);
+            return;
+        }
+        NamingWindow naming = screen.naming(key).ask(
+                I18n.format(renamed == null ? "gui.losttales.fellowship.create"
+                        : "gui.losttales.fellowship.name"),
+                name, Fellowship.MAX_NAME_LENGTH, new NamingWindow.Rule() {
+                    @Override
+                    public String refusal(String typed) {
+                        return nameRefusal(renamed, typed);
+                    }
+                }, new NamingWindow.Keeper() {
+                    @Override
+                    public void keep(String typed) {
+                        keepName(renamed, typed);
+                    }
+                })
+                .prompt(I18n.format(renamed == null ? "gui.losttales.fellowship.create.hint"
+                        : "gui.losttales.fellowship.name.hint"))
+                .about(about);
+        screen.nameOverPage(tab(), key, naming);
+    }
+
+    private String nameRefusal(UUID renamed, String name) {
+        FellowshipStateSnapshot snapshot = getSnapshot();
+        if (snapshot == null || isPending()) {
+            return I18n.format("gui.losttales.fellowship.working");
+        }
+        if (renamed == null) {
+            FellowshipErrorId refusal = snapshot.getCreateRefusal();
+            if (refusal != FellowshipErrorId.NONE) {
+                return ClientFellowshipDisplayNames.error(refusal);
+            }
+        } else {
+            FellowshipSnapshot fellowship = snapshot.getFellowship(renamed);
+            if (fellowship == null || !fellowship.isLeader(snapshot.getActiveIdentityId())) {
+                return ClientFellowshipDisplayNames.error(FellowshipErrorId.NOT_LEADER);
+            }
+        }
+        FellowshipErrorId error = FellowshipNames.nameError(name,
+                ChatProfanityCatalog.effective());
+        if (error == FellowshipErrorId.NONE) {
+            for (FellowshipSnapshot each : snapshot.getFellowships()) {
+                if (!each.getFellowshipId().equals(renamed)
+                        && each.getName().equalsIgnoreCase(name)) {
+                    error = FellowshipErrorId.NAME_IN_USE;
+                }
+            }
+        }
+        return error == FellowshipErrorId.NONE ? ""
+                : ClientFellowshipDisplayNames.error(error);
+    }
+
+    private void keepName(UUID renamed, String name) {
+        FellowshipStateSnapshot snapshot = getSnapshot();
+        if (snapshot == null || this.pendingRequestId != 0) {
+            return;
+        }
+        if (renamed == null) {
+            beginRequest(FellowshipClientRequestManager.createFellowship(
+                    snapshot.getActiveIdentityId(), name), true);
+            return;
+        }
+        FellowshipSnapshot fellowship = snapshot.getFellowship(renamed);
+        if (fellowship != null) {
+            beginRequest(FellowshipClientRequestManager.renameFellowship(
+                    snapshot.getActiveIdentityId(), renamed,
+                    fellowship.getRevision(), name), true);
+        }
+    }
+
+    private void walkRows(int step) {
+        List<Row> rows = rows(getSnapshot());
+        List<Row> pickable = new ArrayList<Row>();
+        for (Row row : rows) {
+            if (row.pickable()) {
+                pickable.add(row);
+            }
+        }
+        if (pickable.isEmpty()) {
+            return;
+        }
+        int at = pickable.indexOf(picked(rows));
+        int next = at < 0 ? 0 : Math.max(0, Math.min(pickable.size() - 1,
+                at + step));
+        pickRow(pickable.get(next));
+        scrollToPicked(rows);
+    }
+
+    private void releaseField() {
+        this.inviteFocused = false;
+        if (this.inviteField != null) {
+            this.inviteField.setFocused(false);
+        }
+    }
+
+    @Override
+    public int tone() {
+        FellowshipStateSnapshot snapshot = getSnapshot();
+        FellowshipMemberSnapshot member = ownMember(snapshot,
+                snapshot == null ? null : snapshot.getTravellingFellowship());
+        return member == null || member.getColor() == null
+                ? ChatChannel.FELLOWSHIP.getDisplayColor()
+                : member.getColor().getRgb();
+    }
+
+    @Override
+    public List<PageOption> options() {
+        FellowshipStateSnapshot snapshot = getSnapshot();
+        FellowshipSnapshot fellowship = current(snapshot);
+        FellowshipMemberSnapshot own = ownMember(snapshot, fellowship);
+        String none = fellowship == null
+                ? I18n.format("gui.losttales.fellowship.no_fellowship") : "";
+        List<PageOption> options = new ArrayList<PageOption>();
+        for (FellowshipColor colour : FellowshipColor.values()) {
+            String why = none.length() > 0 ? none
+                    : !isColorAvailable(fellowship, snapshot.getActiveIdentityId(), colour)
+                    ? I18n.format("gui.losttales.fellowship.colour.taken") : "";
+            options.add(PageOption.choice(colour.name(),
+                    ClientFellowshipDisplayNames.color(colour),
+                    own != null && own.getColor() == colour,
+                    OptionGlyph.chip(colour.getRgb())).unavailable(why)
+                    .inGroup("colours", "gui.losttales.fellowship.menu.colour"));
+        }
+        for (FellowshipSwitch fellowshipSwitch : FellowshipSwitch.values()) {
+            String why = none.length() > 0 ? none : whyNotSet(snapshot, fellowship,
+                    fellowshipSwitch);
+            options.add(PageOption.toggle(SWITCH + fellowshipSwitch.getId(),
+                    I18n.format("gui.losttales.fellowship.switch."
+                            + fellowshipSwitch.getId()),
+                    fellowship != null && fellowship.isOn(fellowshipSwitch),
+                    glyphOf(fellowshipSwitch)).unavailable(why)
+                    .inGroup("switches", "gui.losttales.fellowship.menu.switches"));
+        }
+        // Never greyed out, since invitations matter most outside a fellowship.
+        options.add(ChatInbox.option(ChatInbox.Kind.INVITATIONS).inGroup("inbox", ""));
+        return options;
+    }
+
+    private static String whyNotSet(FellowshipStateSnapshot snapshot,
+                                    FellowshipSnapshot fellowship,
+                                    FellowshipSwitch fellowshipSwitch) {
+        UUID active = snapshot.getActiveIdentityId();
+        if (fellowshipSwitch.isLeaderOnly()) {
+            return fellowship.isLeader(active) ? ""
+                    : ClientFellowshipDisplayNames.error(FellowshipErrorId.NOT_LEADER);
+        }
+        return fellowship.canManage(active) ? ""
+                : ClientFellowshipDisplayNames.error(FellowshipErrorId.NOT_LEADER_OR_GUIDE);
+    }
+
+    private static OptionGlyph glyphOf(FellowshipSwitch fellowshipSwitch) {
+        switch (fellowshipSwitch) {
+            case NO_FIGHTING:
+                return NO_FIGHTING_GLYPH;
+            case NO_HIRED_HARM:
+                return NO_HIRED_HARM_GLYPH;
+            default:
+                return SHOWN_ON_MAP_GLYPH;
+        }
+    }
+
+    @Override
+    public boolean takeOption(String id) {
+        FellowshipStateSnapshot snapshot = getSnapshot();
+        FellowshipSnapshot fellowship = current(snapshot);
+        if (fellowship == null || this.pendingRequestId != 0) {
+            return true;
+        }
+        UUID active = snapshot.getActiveIdentityId();
+        for (FellowshipColor colour : FellowshipColor.values()) {
+            if (colour.name().equals(id)
+                    && isColorAvailable(fellowship, active, colour)) {
+                beginRequest(FellowshipClientRequestManager.setColor(active,
+                        fellowship.getFellowshipId(), fellowship.getRevision(), colour), true);
+            }
+        }
+        for (FellowshipSwitch fellowshipSwitch : FellowshipSwitch.values()) {
+            if ((SWITCH + fellowshipSwitch.getId()).equals(id)
+                    && whyNotSet(snapshot, fellowship, fellowshipSwitch).length() == 0) {
+                beginRequest(FellowshipClientRequestManager.setSwitch(active,
+                        fellowship.getFellowshipId(), fellowship.getRevision(),
+                        fellowshipSwitch, !fellowship.isOn(fellowshipSwitch)), true);
+            }
+        }
+        return true;
+    }
+
+    @Override
+    public String searchPrompt() {
+        return I18n.format("gui.losttales.fellowship.search");
+    }
+
+    @Override
+    public void search(String words) {
+        String typed = words == null ? "" : words.trim();
+        if (typed.equals(this.query)) {
+            return;
+        }
+        this.query = typed;
+        this.scroll = 0;
+        if (typed.length() > 0) {
+            for (Row row : rows(getSnapshot())) {
+                if (row.pickable()) {
+                    pickRow(row);
+                    break;
+                }
+            }
+        }
+    }
+
+    @Override
+    public int found() {
+        return this.query.length() == 0 ? -1 : found(rows(getSnapshot()));
+    }
+
+    @Override
+    public boolean searchKey(int keyCode) {
+        if (keyCode == Keyboard.KEY_UP || keyCode == Keyboard.KEY_DOWN) {
+            walkRows(keyCode == Keyboard.KEY_UP ? -1 : 1);
+            return true;
+        }
+        return keyCode == Keyboard.KEY_RETURN
+                || keyCode == Keyboard.KEY_NUMPADENTER;
+    }
+
+    @Override
+    public List<BarItem> barItems() {
+        FellowshipStateSnapshot snapshot = getSnapshot();
+        List<BarItem> items = new ArrayList<BarItem>(10);
+        if (snapshot == null) {
+            return items;
+        }
+        FellowshipSnapshot fellowship = current(snapshot);
+        UUID active = snapshot.getActiveIdentityId();
+        boolean leader = fellowship != null && fellowship.isLeader(active);
+        boolean manages = fellowship != null && fellowship.canManage(active);
+        String busy = isPending() ? I18n.format("gui.losttales.fellowship.working")
+                : "";
+        if (fellowship != null) {
+            items.add(inviteItem(snapshot, fellowship, manages));
+        }
+        WindowScreen screen = WindowScreen.current();
+        String key = tab().id();
+        String create = I18n.format("gui.losttales.fellowship.create");
+        FellowshipErrorId refusal = snapshot.getCreateRefusal();
+        items.add(orBusy(BarItem.button(CREATE, create,
+                LostTalesUiSheet.PLUS, LostTalesUiSheet.PLUS_ADD)
+                .tip(create).lit(screen != null && screen.isNaming(key, CREATE)),
+                refusal == FellowshipErrorId.NONE ? busy
+                        : ClientFellowshipDisplayNames.error(refusal)));
+        if (leader) {
+            String name = I18n.format("gui.losttales.fellowship.name");
+            items.add(orBusy(BarItem.button(NAME, name,
+                    LostTalesUiSheet.DRAFT, LostTalesUiSheet.DRAFT_HOVER)
+                    .tip(name).lit(screen != null && screen.isNaming(key, NAME)), busy));
+        }
+        addPickedItems(items, snapshot, picked(rows(snapshot)), leader, manages, busy);
+        if (fellowship == null) {
+            return items;
+        }
+        boolean travelling = fellowship.getFellowshipId().equals(
+                snapshot.getTravellingFellowship().getFellowshipId());
+        String travel = I18n.format("gui.losttales.fellowship.travel");
+        items.add(orBusy(BarItem.button(TRAVEL, travel, new ItemStack(Items.compass))
+                .tip(travel).lit(travelling), travelling
+                ? I18n.format("gui.losttales.fellowship.travelling_already") : busy));
+        String icon = I18n.format("gui.losttales.fellowship.icon");
+        ItemStack worn = ClientFellowshipIcons.stackOf(fellowship.getIcon());
+        items.add(orBusy(BarItem.button(ICON, icon,
+                worn != null ? worn : new ItemStack(Items.item_frame))
+                .tip(icon), manages ? busy
+                : ClientFellowshipDisplayNames.error(FellowshipErrorId.NOT_LEADER_OR_GUIDE)));
+        String goHere = I18n.format(ClientFellowshipMarks.ownGoHere(snapshot) != null
+                ? "gui.losttales.fellowship.remove_go_here"
+                : "gui.losttales.fellowship.set_go_here");
+        items.add(orBusy(BarItem.button(GO_HERE, goHere,
+                LostTalesUiSheet.MAP_MARKER,
+                LostTalesUiSheet.MAP_MARKER_HOVER).tip(goHere), busy));
+        String ending = I18n.format(leader ? "gui.losttales.fellowship.disband"
+                : "gui.losttales.fellowship.leave");
+        items.add(orBusy(BarItem.button(leader ? DISBAND : LEAVE, ending,
+                new ItemStack(Items.wooden_door)).tip(ending).ending(),
+                busy));
+        return items;
+    }
+
+    private void addPickedItems(List<BarItem> items, FellowshipStateSnapshot snapshot,
+                                Row picked, boolean leader, boolean manages,
+                                String busy) {
+        if (picked == null) {
+            return;
+        }
+        String notLeader = leader ? busy
+                : ClientFellowshipDisplayNames.error(FellowshipErrorId.NOT_LEADER);
+        String notManager = manages ? busy
+                : ClientFellowshipDisplayNames.error(FellowshipErrorId.NOT_LEADER_OR_GUIDE);
+        if (picked.kind == Kind.MEMBER
+                && !picked.member.getIdentityId().equals(snapshot.getActiveIdentityId())) {
+            UUID member = picked.member.getIdentityId();
+            boolean memberLeads = picked.fellowship.isLeader(member);
+            String makeLeader = I18n.format("gui.losttales.fellowship.make_leader");
+            String leadRefusal = leader && picked.member.isUnheld()
+                    ? I18n.format("gui.losttales.fellowship.released_cannot_lead")
+                    : notLeader;
+            items.add(orBusy(BarItem.button(MAKE_LEADER, makeLeader,
+                    new ItemStack(Items.golden_helmet)).tip(makeLeader), leadRefusal));
+            if (!memberLeads) {
+                boolean guide = picked.fellowship.isGuide(member);
+                String guideWords = I18n.format(guide
+                        ? "gui.losttales.fellowship.unmake_guide"
+                        : "gui.losttales.fellowship.make_guide");
+                items.add(orBusy(BarItem.button(GUIDE, guideWords,
+                        new ItemStack(Items.iron_helmet)).tip(guideWords).lit(guide),
+                        notLeader));
+            }
+            String remove = I18n.format("gui.losttales.fellowship.remove");
+            items.add(orBusy(BarItem.button(REMOVE, remove,
+                    LostTalesUiSheet.CLOSE, LostTalesUiSheet.CLOSE_HOVER)
+                    .tip(remove), memberLeads ? ClientFellowshipDisplayNames.error(
+                            FellowshipErrorId.CANNOT_REMOVE_LEADER) : notManager));
+        } else if (picked.kind == Kind.INCOMING) {
+            String accept = I18n.format("gui.losttales.fellowship.accept");
+            items.add(orBusy(BarItem.button(ACCEPT, accept,
+                    LostTalesUiSheet.SEND, LostTalesUiSheet.SEND_HOVER)
+                    .tip(accept), busy));
+            String decline = I18n.format("gui.losttales.fellowship.decline");
+            items.add(orBusy(BarItem.button(DECLINE, decline,
+                    LostTalesUiSheet.CLOSE, LostTalesUiSheet.CLOSE_HOVER)
+                    .tip(decline), busy));
+        } else if (picked.kind == Kind.OUTGOING) {
+            String cancel = I18n.format("gui.losttales.fellowship.cancel_invite");
+            items.add(orBusy(BarItem.button(CANCEL_INVITE, cancel,
+                    LostTalesUiSheet.CLOSE, LostTalesUiSheet.CLOSE_HOVER)
+                    .tip(cancel), notManager));
+        }
+    }
+
+    private BarItem inviteItem(FellowshipStateSnapshot snapshot, FellowshipSnapshot fellowship,
+                               boolean manages) {
+        if (this.inviteField == null) {
+            WindowScreen screen = WindowScreen.current();
+            if (screen == null) {
+                return BarItem.words("");
+            }
+            this.inviteField = screen.makeField();
+            this.inviteField.setMaxStringLength(MAX_NAME);
+            this.inviteField.setEnableBackgroundDrawing(false);
+        }
+        String why = !manages
+                ? I18n.format("gui.losttales.fellowship.leader_invites_only")
+                : snapshot.isFull(fellowship) ? I18n.format(
+                        "gui.losttales.fellowship.full",
+                        Integer.valueOf(snapshot.getMemberLimit()))
+                : "";
+        BarItem field = BarItem.field(INVITE, this.inviteField,
+                I18n.format("gui.losttales.fellowship.invite.hint",
+                        fellowship.getName()));
+        if (why.length() > 0) {
+            releaseField();
+            return field.unavailable(why);
+        }
+        if (!this.inviteFocused) {
+            return field;
+        }
+        List<String> names = new ArrayList<String>();
+        for (FellowshipInviteTargetSnapshot target : offeredTargets()) {
+            names.add(ClientFellowshipDisplayNames.named(target.getCharacterName(),
+                    target.getPlayerName()));
+        }
+        return field.offers(names, names.isEmpty() ? -1
+                : Math.min(this.offered, names.size() - 1));
+    }
+
+    private List<FellowshipInviteTargetSnapshot> offeredTargets() {
+        FellowshipStateSnapshot snapshot = getSnapshot();
+        FellowshipSnapshot fellowship = current(snapshot);
+        if (fellowship == null || this.inviteField == null) {
+            return Collections.emptyList();
+        }
+        PageSearch search = PageSearch.of(this.inviteField.getText());
+        List<FellowshipInviteTargetSnapshot> shown =
+                new ArrayList<FellowshipInviteTargetSnapshot>();
+        for (FellowshipInviteTargetSnapshot target : snapshot.getInviteTargets(fellowship)) {
+            if (search.matches(ClientFellowshipDisplayNames.named(
+                    target.getCharacterName(), target.getPlayerName()))) {
+                shown.add(target);
+            }
+        }
+        return shown;
+    }
+
+    private static BarItem orBusy(BarItem item, String why) {
+        return why.length() == 0 ? item : item.unavailable(why);
+    }
+
+    @Override
+    public void barPressed(String id, int offer) {
+        FellowshipStateSnapshot snapshot = getSnapshot();
+        if (snapshot == null || this.pendingRequestId != 0) {
+            return;
+        }
+        if (INVITE.equals(id)) {
+            List<FellowshipInviteTargetSnapshot> targets = offeredTargets();
+            if (offer >= 0 && offer < targets.size()) {
+                invite(targets.get(offer).getCharacterName());
+                return;
+            }
+            if (!this.inviteFocused) {
+                askForState();
+            }
+            this.inviteFocused = true;
+            this.inviteField.setFocused(true);
+            this.offered = 0;
+            this.walkedOffers = false;
+            return;
+        }
+        FellowshipSnapshot fellowship = current(snapshot);
+        if (CREATE.equals(id)) {
+            openNaming(null, "");
+            return;
+        }
+        if (NAME.equals(id)) {
+            if (fellowship != null) {
+                openNaming(fellowship.getFellowshipId(), fellowship.getName());
+            }
+            return;
+        }
+        UUID active = snapshot.getActiveIdentityId();
+        Row picked = picked(rows(snapshot));
+        if (picked != null && picked.invitation != null) {
+            UUID invitation = picked.invitation.getInvitationId();
+            if (ACCEPT.equals(id)) {
+                beginRequest(FellowshipClientRequestManager.acceptInvitation(
+                        active, invitation), true);
+            } else if (DECLINE.equals(id)) {
+                beginRequest(FellowshipClientRequestManager.declineInvitation(
+                        active, invitation), true);
+            } else if (CANCEL_INVITE.equals(id) && picked.fellowship != null) {
+                beginRequest(FellowshipClientRequestManager.cancelInvitation(active,
+                        picked.fellowship.getFellowshipId(),
+                        picked.fellowship.getRevision(), invitation), true);
+            }
+        }
+        if (fellowship == null) {
+            return;
+        }
+        UUID fellowshipId = fellowship.getFellowshipId();
+        long revision = fellowship.getRevision();
+        if (TRAVEL.equals(id)) {
+            beginRequest(FellowshipClientRequestManager.setTravelling(
+                    active, fellowshipId, revision), true);
+        } else if (ICON.equals(id)) {
+            beginRequest(FellowshipClientRequestManager.setIcon(
+                    active, fellowshipId, revision), true);
+        } else if (GO_HERE.equals(id)) {
+            beginRequest(ClientFellowshipMarks.ownGoHere(snapshot) != null
+                    ? FellowshipClientRequestManager.removeGoHereMark(active)
+                    : FellowshipClientRequestManager.setGoHereMark(active), true);
+        } else if (LEAVE.equals(id) || DISBAND.equals(id)) {
+            askAndDo(LEAVE.equals(id) ? "leave" : "disband", fellowship.getName(),
+                    LEAVE.equals(id) ? "gui.losttales.fellowship.leave"
+                            : "gui.losttales.fellowship.disband", id, fellowship, active,
+                    null);
+        } else if (picked != null && picked.member != null
+                && fellowshipId.equals(picked.fellowshipId())) {
+            UUID member = picked.member.getIdentityId();
+            if (GUIDE.equals(id)) {
+                beginRequest(FellowshipClientRequestManager.setGuide(active,
+                        fellowshipId, revision, member,
+                        !fellowship.isGuide(member)), true);
+            } else if (MAKE_LEADER.equals(id) || REMOVE.equals(id)) {
+                askAndDo(MAKE_LEADER.equals(id) ? "transfer" : "remove",
+                        picked.member.getCharacterName(),
+                        MAKE_LEADER.equals(id) ? "gui.losttales.fellowship.make_leader"
+                                : "gui.losttales.fellowship.remove", id, fellowship,
+                        active, member);
+            }
+        }
+    }
+
+    // Sent with the fellowship as it stood when asked, so the server refuses it if it changed
+    // since.
+    private void askAndDo(String question, String name, String confirmKey,
+                          final String action, FellowshipSnapshot fellowship,
+                          final UUID active, final UUID target) {
+        WindowScreen screen = WindowScreen.current();
+        if (screen == null) {
+            return;
+        }
+        final UUID fellowshipId = fellowship.getFellowshipId();
+        final long revision = fellowship.getRevision();
+        screen.ask(tab(),
+                I18n.format("gui.losttales.fellowship.confirm." + question
+                        + ".title", name),
+                I18n.format("gui.losttales.fellowship.confirm." + question
+                        + ".detail"),
+                I18n.format(confirmKey),
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        if (LEAVE.equals(action)) {
+                            beginRequest(FellowshipClientRequestManager.leaveFellowship(
+                                    active, fellowshipId, revision), true);
+                        } else if (DISBAND.equals(action)) {
+                            beginRequest(FellowshipClientRequestManager.disbandFellowship(
+                                    active, fellowshipId, revision), true);
+                        } else if (REMOVE.equals(action)) {
+                            beginRequest(FellowshipClientRequestManager.removeMember(
+                                    active, fellowshipId, revision, target), true);
+                        } else if (MAKE_LEADER.equals(action)) {
+                            beginRequest(FellowshipClientRequestManager
+                                    .transferLeadership(active, fellowshipId,
+                                            revision, target), true);
+                        }
+                    }
+                });
+    }
+
+    private void invite(String characterName) {
+        FellowshipStateSnapshot snapshot = getSnapshot();
+        FellowshipSnapshot fellowship = current(snapshot);
+        if (fellowship == null || characterName == null || this.pendingRequestId != 0) {
+            return;
+        }
+        beginRequest(FellowshipClientRequestManager.invitePlayer(
+                snapshot.getActiveIdentityId(), fellowship.getFellowshipId(),
+                fellowship.getRevision(), characterName), true);
+        this.inviteField.setText("");
+        this.offered = 0;
+        this.walkedOffers = false;
+    }
+
+    private static FellowshipStateSnapshot getSnapshot() {
+        return ClientFellowshipStateCache.getState()
+                == ClientFellowshipStateCache.SyncState.READY
+                ? ClientFellowshipStateCache.getSnapshot() : null;
+    }
+
+    private static FellowshipMemberSnapshot ownMember(FellowshipStateSnapshot snapshot,
+                                                      FellowshipSnapshot fellowship) {
+        return snapshot == null || fellowship == null ? null
+                : fellowship.getMember(snapshot.getActiveIdentityId());
+    }
+
+    private static boolean isColorAvailable(FellowshipSnapshot fellowship,
+                                            UUID localIdentityId, FellowshipColor color) {
+        Set<FellowshipColor> wornByOthers = EnumSet.noneOf(FellowshipColor.class);
+        for (FellowshipMemberSnapshot member : fellowship.getMembers()) {
+            if (!member.getIdentityId().equals(localIdentityId)) {
+                wornByOthers.add(member.getColor());
+            }
+        }
+        return !wornByOthers.contains(color)
+                || wornByOthers.size() >= FellowshipColor.values().length;
+    }
+
+    private static String formatExpiration(
+            FellowshipInvitationSnapshot invitation, long now) {
+        long remaining = Math.max(0L, invitation.getExpiresAt() - now);
+        long seconds = (remaining + 999L) / 1000L;
+        long minutes = seconds / 60L;
+        seconds %= 60L;
+        if (minutes >= 60L) {
+            return I18n.format("gui.losttales.fellowship.expires_hours",
+                    Long.valueOf(minutes / 60L), Long.valueOf(minutes % 60L));
+        }
+        if (minutes > 0L) {
+            return I18n.format("gui.losttales.fellowship.expires_minutes",
+                    Long.valueOf(minutes), Long.valueOf(seconds));
+        }
+        return I18n.format("gui.losttales.fellowship.expires_seconds",
+                Long.valueOf(seconds));
+    }
+}

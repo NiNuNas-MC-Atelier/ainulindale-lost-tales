@@ -1,0 +1,8 @@
+{
+  "id": "losttales:fenriel",
+  "name": "Fenriel, Lord of Ithilien",
+  "race": "losttales:human",
+  "body_type": "losttales:masculine",
+  "skin": "losttales:human_gondor_masculine_4",
+  "faction": "lotr:gondor"
+}

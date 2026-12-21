@@ -1,0 +1,119 @@
+package com.ninuna.losttales.character.sync;
+
+
+import com.ninuna.losttales.character.model.RoleplayCharacter;
+import com.ninuna.losttales.character.registry.CharacterArmsRegistry;
+import com.ninuna.losttales.character.registry.CharacterChestTypeRegistry;
+
+import com.ninuna.losttales.util.LostTalesIdentifiers;
+import java.util.UUID;
+
+public final class CharacterSummary {
+
+    private final UUID characterId;
+    private final int slotIndex;
+    private final String name;
+    private final String raceId;
+    private final String bodyTypeId;
+    private final String skinId;
+    private final String armsId;
+    private final String chestTypeId;
+    private final boolean showMinecraftCape;
+    private final String cosmeticCapeId;
+    private final int age;
+    private final String factionId;
+
+    public CharacterSummary(UUID characterId, int slotIndex, String name,
+                            String raceId, String bodyTypeId, String skinId,
+                            boolean showMinecraftCape, String cosmeticCapeId,
+                            int age, String factionId, String armsId,
+                            String chestTypeId) {
+        if (characterId == null) {
+            throw new IllegalArgumentException("characterId must not be null");
+        }
+        this.characterId = characterId;
+        this.slotIndex = slotIndex;
+        this.name = name == null ? "" : name;
+        this.raceId = raceId == null ? "" : raceId;
+        this.bodyTypeId = bodyTypeId == null ? "" : bodyTypeId;
+        this.skinId = skinId == null ? "" : skinId;
+        this.armsId = CharacterArmsRegistry.contains(armsId)
+                ? LostTalesIdentifiers.normalize(armsId)
+                : CharacterArmsRegistry.defaultFor(bodyTypeId);
+        this.chestTypeId = CharacterChestTypeRegistry.contains(chestTypeId)
+                ? LostTalesIdentifiers.normalize(chestTypeId)
+                : CharacterChestTypeRegistry.defaultFor(bodyTypeId);
+        this.showMinecraftCape = showMinecraftCape;
+        this.cosmeticCapeId = cosmeticCapeId == null ? "" : cosmeticCapeId;
+        this.age = age;
+        this.factionId = factionId == null ? "" : factionId;
+    }
+
+    public static CharacterSummary fromCharacter(RoleplayCharacter character) {
+        if (character == null) {
+            throw new IllegalArgumentException("character must not be null");
+        }
+        return new CharacterSummary(
+                character.getCharacterId(),
+                character.getSlotIndex(),
+                character.getName(),
+                character.getRaceId(),
+                character.getBodyTypeId(),
+                character.getSkinId(),
+                character.isMinecraftCapeVisible(),
+                character.getCosmeticCapeId(),
+                character.getAge(),
+                character.getFactionId(),
+                character.getArmsId(),
+                character.getChestTypeId()
+        );
+    }
+
+    public UUID getCharacterId() {
+        return this.characterId;
+    }
+
+    public int getSlotIndex() {
+        return this.slotIndex;
+    }
+
+    public String getName() {
+        return this.name;
+    }
+
+    public String getRaceId() {
+        return this.raceId;
+    }
+
+    public String getBodyTypeId() {
+        return this.bodyTypeId;
+    }
+
+    public String getSkinId() {
+        return this.skinId;
+    }
+
+    public String getArmsId() {
+        return this.armsId;
+    }
+
+    public String getChestTypeId() {
+        return this.chestTypeId;
+    }
+
+    public boolean isMinecraftCapeVisible() {
+        return this.showMinecraftCape;
+    }
+
+    public String getCosmeticCapeId() {
+        return this.cosmeticCapeId;
+    }
+
+    public int getAge() {
+        return this.age;
+    }
+
+    public String getFactionId() {
+        return this.factionId;
+    }
+}

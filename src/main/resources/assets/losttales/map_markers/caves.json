@@ -1,0 +1,21 @@
+{
+  "map_markers": [
+    {
+      "id": "losttales:mossy_cave",
+      "relevance": "very-low",
+      "icon": "undiscovered",
+      "color": "gray",
+      "dimension": "lotr:middle_earth",
+      "x": -370.0,
+      "z": 40.0,
+      "compassFadeInRadius": 220.0,
+      "discoveryRadius": 9.0,
+      "isDiscoverable": true,
+      "hiddenUntilDiscovered": false,
+      "requiresRegionUnlock": true,
+      "hasFastTravel": true,
+      "hasWaystone": true,
+      "waystoneStructureType": "losttales:glowstone_house"
+    }
+  ]
+}

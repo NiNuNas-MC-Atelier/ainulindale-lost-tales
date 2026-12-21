@@ -1,0 +1,7 @@
+{
+  "view": "profile",
+  "locked": true,
+  "place": "left_third",
+  "stage": true,
+  "pages": ["characters"]
+}

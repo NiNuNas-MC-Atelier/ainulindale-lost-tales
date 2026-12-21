@@ -1,0 +1,158 @@
+buildscript {
+    repositories {
+        mavenCentral()
+        maven {
+            name = "forge"
+            url = "https://maven.minecraftforge.net"
+        }
+        maven {
+            name = "sonatype"
+            url = "https://oss.sonatype.org/content/repositories/snapshots/"
+        }
+    }
+    dependencies {
+        classpath 'com.anatawa12.forge:ForgeGradle:1.2-1.1.1'
+    }
+}
+
+apply plugin: 'forge'
+
+// The version comes from the git tags. A tagged commit builds as that version,
+// any other commit as a dev build: 0.2.1-dev.3+1a2b3c4 is 3 commits after v0.2.0.
+def git = { String... arguments ->
+    try {
+        def out = new ByteArrayOutputStream()
+        def result = exec {
+            commandLine(['git'] + arguments.toList())
+            workingDir projectDir
+            standardOutput = out
+            errorOutput = new ByteArrayOutputStream()
+            ignoreExitValue = true
+        }
+        return result.exitValue == 0 ? out.toString().trim() : null
+    } catch (Exception ignored) {
+        return null
+    }
+}
+
+def versionFromGit = { ->
+    String described = git('describe', '--tags', '--long', '--always', '--dirty',
+            '--abbrev=7', '--match', 'v[0-9]*')
+    if (described == null) {
+        // No git, or a source zip without .git.
+        return '0.0.0-dev'
+    }
+
+    // Like v0.2.0-3-g1a2b3c4 or v0.3.0-rc.1-0-g1a2b3c4-dirty.
+    def tagged = described =~ '^v(\\d+)\\.(\\d+)\\.(\\d+)(-rc\\.\\d+)?-(\\d+)-g([0-9a-f]+)(-dirty)?$'
+    if (tagged.matches()) {
+        String release = "${tagged.group(1)}.${tagged.group(2)}.${tagged.group(3)}"
+        String candidate = tagged.group(4) ?: ''
+        int since = tagged.group(5) as int
+        String commit = tagged.group(6)
+        boolean dirty = tagged.group(7) != null
+        if (since == 0 && !dirty) {
+            // A release can sit on the same commit as its last release candidate.
+            if (candidate && git('tag', '--points-at', 'HEAD', '--list', "v${release}".toString())) {
+                return release
+            }
+            return release + candidate
+        }
+        String next = candidate
+                ? "${release}${candidate}.dev.${since}"
+                : "${tagged.group(1)}.${tagged.group(2)}.${(tagged.group(3) as int) + 1}-dev.${since}"
+        return "${next}+${commit}${dirty ? '.dirty' : ''}".toString()
+    }
+
+    // No version tag yet.
+    def untagged = described =~ '^([0-9a-f]+)(-dirty)?$'
+    if (untagged.matches()) {
+        return "0.0.0-dev+${untagged.group(1)}${untagged.group(2) ? '.dirty' : ''}".toString()
+    }
+    return '0.0.0-dev'
+}
+
+version = versionFromGit()
+group = "com.ninuna.losttales"
+// The Minecraft version goes in the file name: losttales-1.7.10-0.2.0.jar
+archivesBaseName = "losttales-1.7.10"
+targetCompatibility = sourceCompatibility = JavaVersion.VERSION_1_8
+
+minecraft {
+    version = "1.7.10-10.13.4.1614-1.7.10"
+    runDir = "eclipse"
+
+    // Fills in LostTalesMetaData.MOD_VERSION.
+    replaceIn "LostTalesMetaData.java"
+    replace "@VERSION@", project.version
+}
+
+tasks.withType(JavaCompile) {
+    options.encoding = 'UTF-8'
+}
+
+dependencies {
+    // Test dependencies are not packaged into the mod.
+    testCompile 'junit:junit:4.13.2'
+}
+
+def lostTalesCorePlugin = 'com.ninuna.losttales.core.LostTalesCorePlugin'
+
+jar {
+    manifest {
+        attributes(
+                'FMLCorePlugin': lostTalesCorePlugin,
+                'FMLCorePluginContainsFMLMod': 'true'
+        )
+    }
+}
+
+// The release jar loads the core plugin from its manifest. ForgeGradle run
+// tasks need the explicit development property because the classes directory
+// does not have a jar manifest.
+tasks.matching { task ->
+    task.name == 'runClient' || task.name == 'runServer'
+}.all { task ->
+    task.jvmArgs "-Dfml.coreMods.load=${lostTalesCorePlugin}"
+    // Launch arguments for runtime testing, so a run can pick its account or
+    // join a server without going through the menus. GradleStart forwards
+    // what it does not recognise to Minecraft. For example:
+    //   gradlew runClient -PrunArgs="--username Player390 --server localhost"
+    // An option given here replaces the one ForgeGradle supplies, which
+    // otherwise names the account at random on every launch.
+    if (project.hasProperty('runArgs')) {
+        task.doFirst {
+            List<String> extra =
+                    project.property('runArgs').toString().trim().split('\\s+') as List
+            List<String> merged = task.args as List
+            extra.findAll { it.startsWith('--') }.each { String option ->
+                int at = merged.indexOf(option)
+                while (at >= 0) {
+                    boolean valued = at + 1 < merged.size() &&
+                            !merged.get(at + 1).startsWith('--')
+                    merged.remove(at)
+                    if (valued) {
+                        merged.remove(at)
+                    }
+                    at = merged.indexOf(option)
+                }
+            }
+            task.args = merged + extra
+        }
+    }
+}
+
+
+processResources {
+    inputs.property "version", project.version
+    inputs.property "mcversion", project.minecraft.version
+
+    from(sourceSets.main.resources.srcDirs) {
+        include 'mcmod.info'
+        expand 'version': project.version, 'mcversion': project.minecraft.version
+    }
+
+    from(sourceSets.main.resources.srcDirs) {
+        exclude 'mcmod.info'
+    }
+}

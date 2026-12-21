@@ -1,0 +1,88 @@
+package com.ninuna.losttales.network.packet.character;
+
+import com.ninuna.losttales.character.cape.CharacterCapeCatalog;
+import com.ninuna.losttales.character.registry.CharacterArmsRegistry;
+import com.ninuna.losttales.character.sync.CharacterAppearance;
+import com.ninuna.losttales.character.sync.CharacterAppearanceKind;
+import io.netty.buffer.ByteBuf;
+import io.netty.buffer.Unpooled;
+import org.junit.Test;
+
+import java.util.Collections;
+import java.util.UUID;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+public final class CharacterGhostAndCapePacketTest {
+
+    private static final UUID OWNER = UUID.fromString(
+            "b0000000-0000-0000-0000-00000000000b");
+
+    @Test
+    public void theAppearanceSyncCarriesAGhostAsItself() {
+        CharacterAppearance ghost = CharacterAppearance.forAccount(OWNER, "Steve",
+                CharacterArmsRegistry.SLENDER);
+        ByteBuf buffer = Unpooled.buffer();
+        new CharacterAppearanceSyncPacket(true, Collections.singletonList(ghost))
+                .toBytes(buffer);
+        CharacterAppearanceSyncPacket decoded = new CharacterAppearanceSyncPacket();
+        decoded.fromBytes(buffer);
+
+        assertFalse(decoded.isMalformed());
+        CharacterAppearance read = decoded.getAppearances().get(0);
+        assertEquals(CharacterAppearanceKind.ACCOUNT, read.getKind());
+        assertTrue(read.isAccount());
+        assertEquals("Steve", read.getAccountName());
+        assertEquals(CharacterArmsRegistry.SLENDER, read.getArmsId());
+        assertFalse(read.isMinecraftCapeVisible());
+        assertEquals(CharacterCapeCatalog.NONE_ID, read.getCosmeticCapeId());
+    }
+
+    @Test
+    public void aRemovalKeepsItsKindAndAnUnknownKindIsMalformed() {
+        ByteBuf buffer = Unpooled.buffer();
+        new CharacterAppearanceSyncPacket(false, Collections.singletonList(
+                CharacterAppearance.removed(OWNER))).toBytes(buffer);
+        CharacterAppearanceSyncPacket decoded = new CharacterAppearanceSyncPacket();
+        decoded.fromBytes(buffer.copy());
+        assertFalse(decoded.isMalformed());
+        assertEquals(CharacterAppearanceKind.NONE,
+                decoded.getAppearances().get(0).getKind());
+
+        buffer.setByte(buffer.writerIndex() - 1, 200);
+        CharacterAppearanceSyncPacket unknown = new CharacterAppearanceSyncPacket();
+        unknown.fromBytes(buffer);
+        assertTrue(unknown.isMalformed());
+    }
+
+    @Test
+    public void aCapeRequestNamesItsCharacter() {
+        UUID character = UUID.fromString("b1000000-0000-0000-0000-00000000001b");
+        ByteBuf named = Unpooled.buffer();
+        new CharacterCapeUpdateRequestPacket(6, 2L, character, false,
+                "losttales:pelargir").toBytes(named);
+        CharacterCapeUpdateRequestPacket forCharacter = new CharacterCapeUpdateRequestPacket();
+        forCharacter.fromBytes(named.copy());
+        assertFalse(forCharacter.isMalformed());
+        assertEquals(character, forCharacter.getCharacterId());
+        assertEquals("losttales:pelargir", forCharacter.getCosmeticCapeId());
+
+        CharacterCapeUpdateRequestPacket cut = new CharacterCapeUpdateRequestPacket();
+        cut.fromBytes(named.slice(0, named.readableBytes() - 1));
+        assertTrue(cut.isMalformed());
+
+        ByteBuf nil = Unpooled.buffer();
+        new CharacterCapeUpdateRequestPacket(7, 2L, new UUID(0L, 0L), true, "")
+                .toBytes(nil);
+        CharacterCapeUpdateRequestPacket refused = new CharacterCapeUpdateRequestPacket();
+        refused.fromBytes(nil);
+        assertTrue(refused.isMalformed());
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void aCapeRequestWithoutACharacterIsNotMade() {
+        new CharacterCapeUpdateRequestPacket(5, 2L, null, true, "");
+    }
+}

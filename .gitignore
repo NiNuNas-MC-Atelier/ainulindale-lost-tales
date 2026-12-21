@@ -1,0 +1,44 @@
+# Gradle / ForgeGradle build output
+**/build/
+!src/**/build/
+build/
+.gradle/
+.gradle-user-home/
+.gradletasknamecache
+
+# Gradle GUI config
+gradle-app.setting
+
+# Keep Gradle wrapper files even if jar/properties rules are added elsewhere
+!gradle/wrapper/gradle-wrapper.jar
+!gradle/wrapper/gradle-wrapper.properties
+!gradle-wrapper.jar
+!gradle-wrapper.properties
+
+# IDE: IntelliJ IDEA
+.idea/
+*.iml
+*.ipr
+*.iws
+out/
+
+# IDE: Eclipse
+.project
+.classpath
+.settings/
+eclipse/
+
+# Local libraries / manually dropped dependencies
+libs/
+lib/
+
+# Forge/Minecraft local runtime output
+run/
+crash-reports/
+logs/
+
+# OS/editor noise
+.DS_Store
+Thumbs.db
+*.swp
+*.swo

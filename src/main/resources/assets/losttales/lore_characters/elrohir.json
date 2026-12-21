@@ -1,0 +1,8 @@
+{
+  "id": "losttales:elrohir",
+  "name": "Elrohir",
+  "race": "losttales:elf",
+  "body_type": "losttales:masculine",
+  "skin": "losttales:elf_high_masculine_3",
+  "faction": "lotr:high_elf"
+}

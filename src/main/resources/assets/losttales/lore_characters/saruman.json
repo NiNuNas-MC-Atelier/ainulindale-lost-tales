@@ -1,0 +1,8 @@
+{
+  "id": "losttales:saruman",
+  "name": "Saruman",
+  "race": "losttales:human",
+  "body_type": "losttales:masculine",
+  "skin": "losttales:human_bree_masculine_7",
+  "faction": "lotr:dunland"
+}

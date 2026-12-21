@@ -1,0 +1,8 @@
+{
+  "id": "losttales:thorin_oakenshield",
+  "name": "Thorin Oakenshield",
+  "race": "losttales:dwarf",
+  "body_type": "losttales:masculine",
+  "skin": "losttales:dwarf_erebor_masculine_1",
+  "faction": "lotr:durins_folk"
+}
