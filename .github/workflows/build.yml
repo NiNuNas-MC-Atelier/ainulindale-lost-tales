@@ -48,7 +48,7 @@ jobs:
             echo "::warning::Pull requests from forks cannot read the LOTR and GeckoLib jars, so the build is skipped."
             echo "available=false" >> "$GITHUB_OUTPUT"
           else
-            echo "::error::The LIBS_SSH_KEY secret is not set. See \"Continuous integration\" in the README."
+            echo "::error::The LIBS_SSH_KEY secret is missing, so the LOTR and GeckoLib jars can't be downloaded."
             exit 1
           fi
 

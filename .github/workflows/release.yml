@@ -20,6 +20,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.tag.outputs.version }}
+      candidate: ${{ steps.tag.outputs.candidate }}
       prerelease: ${{ steps.tag.outputs.prerelease }}
 
     steps:
@@ -80,7 +81,12 @@ jobs:
 
           echo "version=$version" >> "$GITHUB_OUTPUT"
           case "$version" in
-            *-*) echo "prerelease=true" >> "$GITHUB_OUTPUT" ;;
+            *-*) echo "candidate=true" >> "$GITHUB_OUTPUT" ;;
+            *) echo "candidate=false" >> "$GITHUB_OUTPUT" ;;
+          esac
+          # Everything below 1.0.0 is still alpha or beta.
+          case "$version" in
+            0.*|*-*) echo "prerelease=true" >> "$GITHUB_OUTPUT" ;;
             *) echo "prerelease=false" >> "$GITHUB_OUTPUT" ;;
           esac
 
@@ -99,6 +105,7 @@ jobs:
     env:
       TAG: ${{ github.ref_name }}
       VERSION: ${{ needs.check.outputs.version }}
+      CANDIDATE: ${{ needs.check.outputs.candidate }}
       PRERELEASE: ${{ needs.check.outputs.prerelease }}
 
     steps:
@@ -136,7 +143,7 @@ jobs:
 
             # A release lists the changes since the last release, a release
             # candidate since the last tag.
-            if [ "$PRERELEASE" = "true" ]; then
+            if [ "$CANDIDATE" = "true" ]; then
               previous=$(git describe --tags --abbrev=0 --match 'v[0-9]*' "$TAG^" 2>/dev/null || true)
             else
               previous=$(git describe --tags --abbrev=0 --match 'v[0-9]*' --exclude 'v*-*' "$TAG^" 2>/dev/null || true)
